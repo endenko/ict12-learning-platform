@@ -33,7 +33,7 @@ function pathView(c){const T=LS.theory,ps=T.lessons.map(l=>prog(l.id)),overall=M
  <div class="l-search"><input id="l-q" type="search" placeholder="Tìm trong lý thuyết: thẻ, thuộc tính, khái niệm… (vd: colspan, giao thức, favicon)" value="${esc(LS.query)}" aria-label="Tìm trong lý thuyết"><div id="l-results"></div></div>
  ${tasks.length?`<div class="section-head"><h2>Nhiệm vụ học lý thuyết</h2><p>Giáo viên giao</p></div><div class="l-tasks">${tasks.map(taskCard).join('')}</div>`:''}
  ${(LS.data.materials||[]).length?`<p class="small muted">📎 Giáo viên đã thêm ${LS.data.materials.length} tài liệu cho lớp của bạn – xem trong từng bài học.</p>`:''}
- <div class="l-path">${'ABCDEFG'.split('').map(t=>{const ls=T.lessons.filter(l=>l.topic===t);if(!ls.length)return'';const tp=Math.round(ls.reduce((a,l)=>a+prog(l.id).percent,0)/ls.length);return`<section class="l-topic card"><header><span class="l-topic-badge">${t}</span><div><h3>Chủ đề ${t}</h3><p>${esc(topicTitle(t))}</p></div><div class="l-topic-pct"><span class="l-bar"><i style="width:${tp}%"></i></span><b>${tp}%</b></div></header><ol class="l-steps">${ls.map(l=>{const p=prog(l.id);return`<li class="${p.complete?'done':p.percent?'doing':''}"><button data-open="${l.id}"><span class="l-dot">${p.complete?'✓':l.id}</span><span class="l-name"><b>Bài ${l.id}. ${esc(l.title)}</b><small>${p.percent?`Đọc ${p.read}% · thẻ ${p.cardsMastered}/${p.cardsTotal} · câu hỏi ${p.checksCorrect}/${p.checksTotal}${p.videoWatched?' · đã xem video':''}`:`${l.sections.length} mục · ${l.cards.length} thẻ · ${l.checks.length} câu hỏi${vidCount(l.id)?' · '+vidCount(l.id)+' video':''}`}</small></span><span class="l-pct">${p.percent}%</span></button></li>`}).join('')}</ol></section>`}).join('')}</div>`;
+ <div class="l-path">${'ABCDEFG'.split('').map(t=>{const ls=T.lessons.filter(l=>l.topic===t);if(!ls.length)return'';const tp=Math.round(ls.reduce((a,l)=>a+prog(l.id).percent,0)/ls.length);return`<section class="l-topic card"><header><span class="l-topic-badge">${t}</span><div><h3>Chủ đề ${t}</h3><p>${esc(topicTitle(t))}</p></div><div class="l-topic-pct"><span class="l-bar"><i style="width:${tp}%"></i></span><b>${tp}%</b></div></header><ol class="l-steps">${ls.map(l=>{const p=prog(l.id);return`<li class="${p.complete?'done':p.percent?'doing':''}"><button data-open="${l.id}" ${l.id===next?'aria-current="step"':''}><span class="l-dot">${p.complete?'✓':l.id}</span><span class="l-name"><b>Bài ${l.id}. ${esc(l.title)}</b><small>${p.percent?`Đọc ${p.read}% · thẻ ${p.cardsMastered}/${p.cardsTotal} · câu hỏi ${p.checksCorrect}/${p.checksTotal}${p.videoWatched?' · đã xem video':''}`:`${l.sections.length} mục · ${l.cards.length} thẻ · ${l.checks.length} câu hỏi${vidCount(l.id)?' · '+vidCount(l.id)+' video':''}`}</small></span><span class="l-pct">${p.percent}%</span></button></li>`}).join('')}</ol></section>`}).join('')}</div>`;
  if(!c.isConnected)return;c.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openLesson(+b.dataset.open,c));const rv=$('#l-review');if(rv)rv.onclick=()=>{LS.view='review';reviewView(c)};
  const q=$('#l-q'),run=()=>{LS.query=q.value;$('#l-results').innerHTML=searchHTML(q.value);$('#l-results').querySelectorAll('[data-hit]').forEach(b=>b.onclick=()=>{const [n,a]=b.dataset.hit.split('#');openLesson(+n,c,a)})};q.oninput=run;if(LS.query)run()}
 function taskCard(t){const ST={open:['Đang mở','info'],missing:['Quá hạn','bad'],on_time:['Hoàn thành','ok'],late:['Hoàn thành muộn','warn']}[t.status]||['','info'];return`<article class="l-task card"><div><p class="topic-label">${esc(t.className)} · hạn ${new Date(t.dueAt).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour12:false,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</p><h3>${esc(t.title)}</h3>${t.note?`<p class="small">${esc(t.note)}</p>`:''}<p class="small muted">Hoàn thành khi đọc ≥ 80% và trả lời hết câu hỏi kiểm tra nhanh.</p></div><div class="l-task-side"><span class="st st-${ST[1]}">${ST[0]}</span><button class="${t.status==='on_time'||t.status==='late'?'ghost':'primary'}" data-open="${t.lesson}">${t.status==='on_time'||t.status==='late'?'Xem lại':'Học ngay'} →</button></div></article>`}
@@ -68,7 +68,7 @@ async function openLesson(n,c,anchor){await theory();if(!LS.data)await loadLearn
  <section id="l-videos" class="l-sec l-block"><h2>🎬 Video bài giảng</h2>${videoCards(n)}</section>
  ${mats.length?`<section id="l-materials" class="l-sec l-block"><h2>📎 Tài liệu của giáo viên</h2>${mats.map(m=>`<article class="l-mat card"><h3>${esc(m.title)}</h3><p class="fine">${esc(m.ownerName||'Giáo viên')} · ${esc((m.classNames||[]).join(', '))}</p><div class="l-rich">${cleanHTML(m.html)}</div>${(m.links||[]).length?`<ul class="l-links">${m.links.map(k=>`<li><a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(k.title)} ↗</a></li>`).join('')}</ul>`:''}</article>`).join('')}</section>`:''}
  <section id="l-cards" class="l-sec l-block"><h2>🃏 Thẻ ghi nhớ</h2><div id="fc"></div></section>
- <section id="l-checks" class="l-sec l-block"><h2>✅ Kiểm tra nhanh</h2><p class="small muted">Không tính điểm, không vào bảng xếp hạng. Chọn đáp án để xem ngay kết quả và giải thích.</p><div id="qc">${L.checks.map((q,k)=>checkHTML(n,q,k)).join('')}</div></section>
+ <section id="l-checks" class="l-sec l-block quiz-stop"><h2>Tự kiểm tra cuối bài</h2><p class="small muted">Luyện 10 câu theo nội dung vừa học. Em có thể dừng và quay lại bất cứ lúc nào.</p><p class="quiz-count" aria-live="polite"></p><nav class="quiz-steps" aria-label="Chọn câu hỏi">${L.checks.map((_,i)=>`<button data-step="${i}" aria-label="Câu ${i+1}">${i+1}</button>`).join('')}</nav><div id="qc"></div><div class="quiz-move"><button class="ghost" data-prev>← Câu trước</button><button class="primary" data-next>Câu tiếp →</button></div></section>
  ${PLAY.has(n)?`<section id="l-play" class="l-sec l-block"><h2>🧪 Thực hành HTML/CSS</h2><p class="small muted">Sửa mã bên trái, kết quả hiện ngay bên phải. Khung xem trước được cách li hoàn toàn: không chạy JavaScript, không truy cập tài khoản của bạn. Mã chỉ lưu trên máy này.</p><div class="l-play"><textarea id="pg-code" spellcheck="false" aria-label="Mã HTML/CSS"></textarea><iframe id="pg-out" sandbox="" title="Kết quả thực hành"></iframe></div><div class="l-play-actions"><select id="pg-sample" aria-label="Chọn ví dụ">${L.sections.flatMap(s=>s.blocks.filter(b=>b.t==='code'&&b.lang==='html').map(b=>`<option value="${LS.codes.indexOf(b.code)}">Ví dụ: ${esc(s.title)}</option>`)).join('')}</select><button class="ghost" id="pg-load">Nạp ví dụ</button><button class="ghost" id="pg-clear">Xóa</button></div></section>`:''}
  <div class="l-cta card"><div><h3>Sẵn sàng luyện đề Bài ${n}?</h3><p class="small muted">${exams.length?exams.length+' bộ đề trắc nghiệm theo bài này':'Luyện tập theo bài trong mục Bài học'}</p></div><button class="primary" id="l-practice">Luyện đề bài này →</button></div>
  <nav class="l-nav">${prev?`<button class="ghost" data-go="${prev.id}">← Bài ${prev.id}. ${esc(prev.title)}</button>`:'<span></span>'}${next?`<button class="ghost" data-go="${next.id}">Bài ${next.id}. ${esc(next.title)} →</button>`:''}</nav></div></div>`;
@@ -98,8 +98,48 @@ function fcDraw(){const el=$('#fc'),s=LS.fc;if(!el||!s)return;if(s.i>=s.order.le
 function reviewView(c){const due=dueCards();c.innerHTML=`<div class="l-review"><button class="link" id="l-back">← Lộ trình học</button><h2>Ôn thẻ đến hạn</h2><p class="muted">${due.length} thẻ từ ${new Set(due.map(d=>d.lesson)).size} bài học đã đến lúc ôn lại.</p><div id="fc" class="card"></div></div>`;if(!c.isConnected)return;$('#l-back').onclick=()=>{LS.view='path';pathView(c)};if(!due.length){$('#fc').innerHTML='<p class="small">Không có thẻ nào đến hạn. Quay lại sau nhé!</p>';return}fcMount(due[0].lesson,shuffled(due,'review'+Date.now()))}
 /* quick checks */
 function checkHTML(n,q,k){const order=shuffled([0,1,2,3],`${user?.id}:${n}:${k}`),prev=prog(n).checks?.[k];return`<div class="qc ${prev?(prev.correct?'was-ok':'was-bad'):''}" data-k="${k}"><p class="qc-q"><b>Câu ${k+1}.</b> ${md(q.q)}${prev?` <span class="st st-${prev.correct?'ok':'warn'}">${prev.correct?'Đã trả lời đúng':'Đã trả lời – chưa đúng'}</span>`:''}</p><div class="qc-opts">${order.map((o,j)=>`<button class="qc-opt" data-c="${o}"><span class="letter">${'ABCD'[j]}</span><span>${md(q.options[o])}</span></button>`).join('')}</div><p class="qc-fb" hidden></p></div>`}
-function bindChecks(c,n){const L=lessonT(n);c.querySelectorAll('.qc').forEach(box=>{const k=+box.dataset.k;box.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{box.querySelectorAll('[data-c]').forEach(x=>x.disabled=true);const choice=+b.dataset.c;let correct=choice===L.checks[k].answer,answer=L.checks[k].answer;try{const x=await save(n,{check:{index:k,choice}});correct=x.check.correct;answer=x.check.answer}catch{}
-  box.querySelectorAll('[data-c]').forEach(x=>{if(+x.dataset.c===answer)x.classList.add('right');else if(x===b)x.classList.add('wrong')});const fb=box.querySelector('.qc-fb');fb.hidden=false;fb.className='qc-fb '+(correct?'ok':'bad');fb.innerHTML=`<b>${correct?'✓ Chính xác!':'✗ Chưa đúng.'}</b> ${md(L.checks[k].explain)} <button class="link" data-retry>Làm lại</button>`;fb.querySelector('[data-retry]').onclick=()=>{box.outerHTML=checkHTML(n,L.checks[k],k);bindChecks(c,n)};statsHTML(n)})})}
+function bindChecks(c,n){
+ const section=c.querySelector('#l-checks'),host=section.querySelector('#qc'),questions=lessonT(n).checks;
+ let current=Math.max(0,questions.findIndex((_,i)=>!prog(n).checks?.[i]));
+ function draw(focus=false){
+  const answers=prog(n).checks||{},count=Object.keys(answers).length;
+  section.querySelector('.quiz-count').textContent=count===questions.length?'Đã hoàn thành lượt ôn tập':`Đã trả lời ${count}/${questions.length} câu`;
+  section.querySelectorAll('[data-step]').forEach((button,i)=>{
+   button.disabled=false;button.classList.toggle('done',!!answers[i]);
+   button.setAttribute('aria-label',`Câu ${i+1}, ${answers[i]?'đã trả lời':'chưa trả lời'}`);
+   if(i===current)button.setAttribute('aria-current','step');else button.removeAttribute('aria-current');
+  });
+  section.querySelector('[data-prev]').disabled=current===0;
+  section.querySelector('[data-next]').disabled=current===questions.length-1;
+  host.innerHTML=checkHTML(n,questions[current],current);
+  if(focus){const title=host.querySelector('.qc-q');title.tabIndex=-1;title.focus()}
+ }
+ draw();
+ section.onclick=async event=>{
+  const b=event.target.closest('button');if(!b||b.disabled)return;
+  if(!b.hasAttribute('data-c')){
+   if(b.hasAttribute('data-step'))current=Number(b.dataset.step);
+   else if(b.hasAttribute('data-prev'))current--;
+   else if(b.hasAttribute('data-next'))current++;
+   draw(true);return;
+  }
+  section.querySelectorAll('button').forEach(button=>button.disabled=true);
+  let result;
+  try{result=(await save(n,{check:{index:current,choice:Number(b.dataset.c)}})).check}
+  catch{if(host.isConnected)draw(true);return}
+  if(!host.isConnected)return;
+  draw();
+  host.querySelectorAll('[data-c]').forEach(button=>{
+   button.disabled=true;
+   if(Number(button.dataset.c)===result.answer)button.classList.add('right');
+   else if(button.dataset.c===b.dataset.c)button.classList.add('wrong');
+  });
+  const fb=host.querySelector('.qc-fb');fb.hidden=false;fb.tabIndex=-1;
+  fb.className='qc-fb '+(result.correct?'ok':'bad');
+  fb.innerHTML=`<b>${result.correct?'Chính xác!':'Xem lại một chút nhé.'}</b> ${md(questions[current].explain)} <button class="link" data-retry>Thử lại</button>`;
+  fb.focus();statsHTML(n);
+ };
+}
 /* playground: student's own sandbox – iframe sandbox="" (no scripts, opaque origin) + page CSP */
 function bindPlayground(n){const t=$('#pg-code'),out=$('#pg-out'),KEY='ict12-play-'+(user?.id||'')+'-'+n;const first=LS.codes.find((c,i)=>$('#pg-sample')?.querySelector(`option[value="${i}"]`))||'<h1>Xin chào</h1>\n<p>Sửa mã ở đây.</p>';t.value=localStorage.getItem(KEY)||first;let timer;const draw=()=>{clearTimeout(timer);timer=setTimeout(()=>{const v=t.value.slice(0,20000);out.srcdoc=previewDoc(v);try{localStorage.setItem(KEY,v)}catch{}},250)};t.oninput=draw;draw();
  t.onkeydown=ev=>{if(ev.key==='Tab'){ev.preventDefault();const s=t.selectionStart;t.setRangeText('  ',s,t.selectionEnd,'end');draw()}};$('#pg-load').onclick=()=>{const i=+$('#pg-sample').value;if(LS.codes[i]!=null){t.value=LS.codes[i];draw()}};$('#pg-clear').onclick=()=>{t.value='';draw()}}
