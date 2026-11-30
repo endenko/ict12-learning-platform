@@ -76,7 +76,7 @@ async function handler(req,res){res.setHeader('Cache-Control','no-store');res.se
   const body=String(data.body||'').trim();
   if(!body||body.length>5000)err('Nội dung cần từ 1 đến 5000 ký tự.');
   if(isStaff){
-   if(!prior)err('Không tìm thấy bài nộp.',404);
+   if(!prior||prior.materialId!==material.id||prior.className!==cls.name)err('Không tìm thấy bài nộp.',404);
    if(data.submittedAt!==prior.submittedAt)err('Học sinh vừa nộp bản mới. Hãy mở lại.',409);
    await save('preferences',{...prior,feedback:body});
   }else await save('preferences',{...prior,id,userId,name:u.name,materialId:material.id,className:cls.name,body,feedback:'',submittedAt:new Date().toISOString()});

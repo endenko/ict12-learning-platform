@@ -24,11 +24,11 @@ const hbars=rows=>rows.length?`<div class="hbars">${rows.map(r=>`<div class="hba
 /* ---------- shell ---------- */
 const adminGroups=[
   ['Quản lý trường',[['classes','Lớp học'],['teachers','Giáo viên'],['students','Học sinh']]],
-  ['Dạy và học',[['assign','Bài được giao'],['builder','Biên soạn đề'],['bank','Ngân hàng câu hỏi'],['learn','Học liệu'],['announce','Thông báo']]],
+  ['Dạy và học',[['assign','Giao đề & tiến độ'],['grading','Nhận xét bài'],['builder','Biên soạn đề'],['bank','Ngân hàng câu hỏi'],['learn','Học liệu'],['announce','Thông báo']]],
   ['Theo dõi',[['analytics','Báo cáo'],['live','Trực tuyến']]],
   ['Hệ thống',[['settings','Cài đặt']]]
 ];
-const teacherMenu=[['overview','Tổng quan'],['classes','Lớp học'],['students','Học sinh'],['analytics','Phân tích lớp'],['assign','Giao bài'],['builder','Tạo đề'],['bank','Ngân hàng câu hỏi'],['announce','Thông báo'],['learn','Tự học & tài liệu'],['live','Trực tuyến'],['password','Mật khẩu']];
+const teacherMenu=[['overview','Tổng quan'],['classes','Lớp học'],['students','Học sinh'],['analytics','Phân tích lớp'],['assign','Giao đề & tiến độ'],['grading','Nhận xét bài'],['builder','Đề kiểm tra'],['bank','Ngân hàng câu hỏi'],['announce','Thông báo'],['learn','Tự học & tài liệu'],['live','Trực tuyến'],['password','Mật khẩu']];
 const adminSettingsItems=[
   ['examSettings','Cấu hình bộ đề','Mở hoặc đóng đề, chỉnh số lượt làm và thời điểm xem đáp án.'],
   ['curriculum','Phạm vi và học kỳ','Điều chỉnh phân phối học kỳ cho ngân hàng Tin học 12.'],
@@ -39,7 +39,7 @@ const adminSettingsItems=[
 const adminSettingPages=new Set(adminSettingsItems.map(([key])=>key));
 let portalRenderId=0;
 function portalNav(current,adminMode){
- const button=([id,name])=>`<button type="button" data-pv="${id}" ${id===current?'aria-current="page" class="on"':''}>${workspaceIcon(id)}<span>${name}</span></button>`;
+ const button=([id,name])=>`<button type="button" data-pv="${id}" ${id===current?'aria-current="page" class="on"':''}>${staffIcon(id)}<span>${name}</span></button>`;
  if(!adminMode)return teacherMenu.map(button).join('');
  return button(['overview','Tổng quan'])+adminGroups.map(([label,items])=>`<section class="admin-nav-group"><p>${label}</p>${items.map(button).join('')}</section>`).join('');
 }
@@ -51,14 +51,16 @@ async function renderPortal(view){
  clearInterval(PT.liveTimer);
  app.innerHTML=`<section data-view="${esc(current)}" class="portal ${adminMode?'portal-admin':'portal-teacher'}">
   <aside class="p-side no-print" aria-label="${adminMode?'Điều hướng quản trị':'Điều hướng giáo viên'}">
-   <div class="p-who"><span class="p-avatar" aria-hidden="true">${esc((user.name||'?').trim().split(' ').at(-1)[0]||'G')}</span><div><b>${esc(user.name)}</b><small>${adminMode?'Quản trị viên':'Giáo viên'}</small></div></div>
+   <button class="staff-brand" type="button" data-pv="overview"><img src="/lq-mark.webp" width="42" height="42" alt=""><span><strong>Learning Quizz</strong><small>${adminMode?'Quản trị nhà trường':'Không gian giáo viên'}</small></span></button>
    <input class="p-find" type="search" aria-label="Tìm chức năng" placeholder="Tìm chức năng…"><p class="p-find-empty" hidden>Chưa có mục phù hợp.</p>
    <nav aria-label="Chức năng theo vai trò">${portalNav(active,adminMode)}</nav>
-  </aside><div class="p-main" id="p-main"><p class="loading">Đang tải…</p></div></section>`;
+  </aside><div class="staff-content"><div class="staff-location"><span>${adminMode?'Quản trị':'Giảng dạy'}</span><span aria-hidden="true">/</span><strong id="staff-section"></strong></div><div class="p-main" id="p-main"><p class="loading">Đang tải…</p></div></div></section>`;
  const find=app.querySelector('.p-find'), main=app.querySelector('#p-main');
  const side=find.closest('aside');
  const fold=value=>value.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
- const links=[...side.querySelectorAll('[data-pv]')];
+ const links=[...side.querySelectorAll('nav [data-pv]')];
+ app.querySelector('#staff-section').textContent=links.find(b=>b.dataset.pv===active)?.querySelector('span')?.textContent||'Tổng quan';
+ side.querySelector('.staff-brand').onclick=()=>renderPortal('overview');
  find.oninput=()=>{
   const query=fold(find.value.trim());
   links.forEach(button=>button.hidden=!fold(button.textContent).includes(query));
@@ -67,9 +69,14 @@ async function renderPortal(view){
  };
  links.forEach(button=>button.onclick=()=>{PT.student=null;renderPortal(button.dataset.pv)});
  try{
-  if(adminMode&&current==='overview'){
-   const data=await api('adminOverview');
-   if(expected===portalRenderId&&main.isConnected)adminOverview(main,data);
+  if(current==='overview'){
+   const data=await api(adminMode?'adminOverview':'teachingOverview');
+   if(expected===portalRenderId&&main.isConnected)(adminMode?adminOverview:overview)(main,data);
+   return;
+  }
+  if(current==='grading'){
+   const data=await api('reviewQueue');
+   if(expected===portalRenderId&&main.isConnected)gradingView(main,data);
    return;
   }
   if(adminMode&&(current==='settings'||adminSettingPages.has(current))){
@@ -106,28 +113,67 @@ const head=(t,s,actions='')=>`<div class="p-head ${PT.view==='overview'?'p-head-
 const metric=(v,l,cls='')=>`<div class="metric ${cls}"><strong>${v}</strong><span>${l}</span></div>`;
 const classOpts=(sel,all=false,write=false)=>(all?'<option value="">Tất cả lớp được cấp quyền</option>':'')+PT.data.classes.filter(c=>!write||c.canManage&&!c.disabled).map(c=>`<option value="${esc(c.id)}" ${sel===c.id?'selected':''}>${esc(c.name)} (${c.students} HS)</option>`).join('');
 /* ---------- overview ---------- */
+function staffHero(title,description,action,label){
+ return `<header class="staff-hero"><div><p class="eyebrow">${isAdminP()?'Quản trị nhà trường':'Không gian giáo viên'}</p><h1>${title}</h1><p>${description}</p>
+  <button type="button" data-desk-go="${action}">${label}<span aria-hidden="true"> ↗</span></button></div><img src="/lq-mark.webp" alt="" width="160" height="160"></header>`;
+}
+const staffIcon=key=>workspaceIcon(key==='grading'?'assignments':key);
+function deskMetrics(items){
+ return `<dl class="staff-metrics">${items.map(([key,label,value,note])=>`<div>${staffIcon(key)}<dt>${label}</dt><dd>${fmt(value)}</dd><small>${note}</small></div>`).join('')}</dl>`;
+}
+function deskActions(items){
+ return `<section class="staff-panel"><h2>Thao tác nhanh</h2><div class="staff-actions">${items.map(([key,title])=>`<button type="button" data-desk-go="${key}">${staffIcon(key)}<strong>${title}</strong><span aria-hidden="true">›</span></button>`).join('')}</div></section>`;
+}
+function bindDesk(root){root.querySelectorAll('[data-desk-go]').forEach(b=>b.onclick=()=>renderPortal(b.dataset.deskGo))}
 function adminOverview(main,data){
  const {counts,byGrade,missingOwners}=data;
- const tasks=[['classes','Lớp học','Tạo lớp và phân công giáo viên.'],['teachers','Giáo viên','Quản lý tài khoản và quyền phụ trách.'],['students','Học sinh','Xem và cập nhật hồ sơ theo lớp.']];
- main.innerHTML=`<header class="admin-desk-head"><p class="eyebrow">Quản trị hệ thống</p><h1>Tổng quan nhà trường</h1><p>Quản lý lớp học và tài khoản từ một nơi.</p></header>
-  <dl class="admin-desk-metrics">${[['classes','Lớp đang hoạt động',counts.classes],['teachers','Giáo viên hoạt động',counts.teachers],['students','Học sinh hoạt động',counts.students],['assign','Lớp cần phân công',counts.missingOwners]].map(([key,label,value])=>`<div>${workspaceIcon(key)}<dt>${label}</dt><dd>${fmt(value)}</dd></div>`).join('')}</dl>
-  <div class="admin-desk-panels"><section class="card admin-desk-panel"><h2>Thao tác nhanh</h2>
-  ${tasks.map(([key,label,detail])=>`<button type="button" class="admin-action" data-admin-go="${key}">${workspaceIcon(key)}<span><strong>${label}</strong><small>${detail}</small></span><span aria-hidden="true">›</span></button>`).join('')}</section>
-  <section class="card admin-desk-panel"><h2>Quy mô theo khối</h2><table class="admin-grade-table"><thead><tr><th scope="col">Khối</th><th scope="col">Lớp</th><th scope="col">Học sinh</th></tr></thead>
-     <tbody>${byGrade.map(row=>`<tr><th scope="row">Khối ${row.grade}</th><td>${fmt(row.classes)}</td><td>${fmt(row.students)}</td></tr>`).join('')}</tbody></table></section></div>
-  <section class="card admin-desk-panel"><h2>Lớp cần phân công</h2>
-  ${missingOwners.length?`<ul class="admin-owner-list">${missingOwners.map(c=>`<li><strong>${esc(c.name)}</strong><span>${fmt(c.students)} học sinh</span></li>`).join('')}</ul><button type="button" class="ghost" data-admin-go="classes">Mở danh sách lớp</button>`:'<p class="muted">Tất cả lớp đang hoạt động đã có giáo viên phụ trách.</p>'}</section>`;
- main.querySelectorAll('[data-admin-go]').forEach(b=>b.onclick=()=>renderPortal(b.dataset.adminGo));
+ main.innerHTML=staffHero('Tổng quan nhà trường','Theo dõi các lớp đang hoạt động và phân công giáo viên.','classes','Quản lý lớp học')
+ +deskMetrics([['classes','Lớp hoạt động',counts.classes,'Tất cả khối'],['teachers','Giáo viên hoạt động',counts.teachers,'Tài khoản đang mở'],['students','Học sinh hoạt động',counts.students,'Tài khoản đang mở'],['assign','Lớp cần phân công',counts.missingOwners,'Chưa có giáo viên hoạt động']])
+ +`<div class="staff-panels"><section class="staff-panel"><h2>Quy mô theo khối</h2><table class="admin-grade-table"><thead><tr><th scope="col">Khối</th><th scope="col">Lớp</th><th scope="col">Học sinh</th></tr></thead>
+  <tbody>${byGrade.map(row=>`<tr><th scope="row">Khối ${row.grade}</th><td>${fmt(row.classes)}</td><td>${fmt(row.students)}</td></tr>`).join('')}</tbody></table></section>
+  ${deskActions([['teachers','Tài khoản giáo viên'],['students','Hồ sơ học sinh'],['analytics','Báo cáo toàn trường'],['settings','Cài đặt']])}</div>
+  <section class="staff-panel"><h2>Lớp cần phân công</h2>${missingOwners.length?`<ul class="admin-owner-list">${missingOwners.map(c=>`<li><strong>${esc(c.name)}</strong><span>${fmt(c.students)} học sinh</span></li>`).join('')}</ul><button type="button" class="ghost" data-desk-go="classes">Xem danh sách lớp</button>`:'<p class="muted">Hiện chưa có lớp nào cần phân công.</p>'}</section>`;
+ bindDesk(main);
 }
-async function overview(m){const d=PT.data,now=Date.now(),act=d.assignments.filter(a=>!a.disabled&&a.closesAt>now);
- m.innerHTML=head('Tổng quan giảng dạy','Bài sắp đến hạn, tiến độ học sinh và thao tác theo lớp.')+
-  staffShortcuts(false)+
- `<div class="metric-grid p-metrics">${metric(d.classes.filter(c=>!c.disabled).length,'Lớp đang dạy')}${metric(d.students.length,'Học sinh')}${metric(act.length,'Bài giao đang mở')}${metric('<span id="ov-online">…</span>','Đang trực tuyến')}${metric('<span id="ov-risk">…</span>','HS cần quan tâm','warn')}</div>
- <div class="p-grid2"><div class="card"><h2>Bài giao sắp đến hạn</h2>${act.length?`<ul class="plain">${act.sort((a,b)=>a.closesAt-b.closesAt).slice(0,6).map(a=>`<li><b>${esc(a.title)}</b> · ${esc(a.className)}<br><small class="muted">Hạn ${fmtD(a.closesAt)} · ${a.attemptLimit||1} lượt</small></li>`).join('')}</ul>`:'<p class="muted small">Chưa có bài giao đang mở.</p>'}</div>
- <div class="card"><h2>Học sinh cần quan tâm</h2><div id="ov-risklist"><p class="loading">Đang phân tích…</p></div></div></div>
- ${d.classes.length?'':`<div class="notice">Bắt đầu: vào <b>Lớp học</b> để tạo lớp, sau đó nhập danh sách học sinh từ Excel/CSV — hệ thống tự tạo tài khoản và mật khẩu để bạn tải về.</div>`}`;
- m.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>renderPortal(b.dataset.go));
- try{const [live,st]=await Promise.all([api('liveStatus'),d.students.length?api('classStats',{}):null]);$('#ov-online')&&($('#ov-online').textContent=live.rows.filter(r=>r.online||r.inExam).length);if(st){$('#ov-risk').textContent=st.analytics.summary.atRisk;$('#ov-risklist').innerHTML=riskList(st.analytics.atRisk.slice(0,8));bindStudentLinks(m)}else{$('#ov-risk').textContent='0';$('#ov-risklist').innerHTML='<p class="muted small">Chưa có học sinh.</p>'}}catch(e){toast(e.message,true)}}
+function assignmentRows(rows){
+ if(!rows.length)return '<p class="muted">Chưa có đề được giao.</p>';
+ return `<ul class="staff-progress">${rows.map(row=>`<li>${workspaceIcon('assign')}
+  <div><strong>${esc(row.title)}</strong><small>${esc(row.className)} · Hạn ${fmtD(row.closesAt)}</small></div>
+  <div class="staff-progress-value"><span>${row.submitted}/${row.eligible} đã nộp</span>${row.eligible?`<progress max="${row.eligible}" value="${row.submitted}" aria-label="Tiến độ nộp của ${esc(row.className)}"></progress>`:''}</div></li>`).join('')}</ul>`;
+}
+function overview(main,data){
+ const {classCount,progress,pending}=data;
+ main.innerHTML=staffHero('Xin chào, '+esc(user.name),'Giao đề, theo dõi bài nộp và nhận xét bài thực hành của lớp.','builder','Tạo đề kiểm tra')
+ +deskMetrics([['classes','Lớp phụ trách',classCount,'Lớp đang hoạt động'],['assign','Lượt giao đề',progress.count,'Trong các lớp phụ trách'],['analysis','Đã nộp',progress.submitted,'Mỗi học sinh tính một lượt mỗi đề giao'],['grading','Chờ nhận xét',pending,'Bài thực hành đã nộp']])
+ +`<div class="staff-panels"><section class="staff-panel"><div class="staff-panel-head"><h2>Lượt giao gần đây</h2><button type="button" class="ghost" data-desk-go="assign">Xem tất cả</button></div>${assignmentRows(progress.assignments)}</section>
+ ${deskActions([['bank','Ngân hàng câu hỏi'],['assign','Giao đề'],['grading','Nhận xét bài'],['analytics','Báo cáo & đánh giá']])}</div>`;
+ bindDesk(main);
+}
+function gradingView(main,{items,total}){
+ main.innerHTML=head('Nhận xét bài thực hành','')+`<div class="staff-panel"><h2>${fmt(total)} bài chờ nhận xét</h2><div class="grading-queue">${items.map(item=>`<button type="button" class="admin-action" data-material="${esc(item.id)}">${staffIcon('grading')}<span><strong>${esc(item.title)}</strong><small>${esc(item.className)} · ${item.count} bài chờ</small></span><span aria-hidden="true">›</span></button>`).join('')||'<p class="muted">Chưa có bài thực hành cần nhận xét.</p>'}</div><div data-review-detail></div></div>`;
+ const detail=main.querySelector('[data-review-detail]');
+ let request=0;
+ main.querySelectorAll('[data-material]').forEach(button=>button.onclick=()=>run(button,async()=>{
+  const expected=++request,materialId=button.dataset.material;
+  detail.textContent='Đang tải bài nộp…';
+  try{
+   const inbox=await api('exerciseInbox',{materialId});
+   if(expected!==request||!detail.isConnected)return;
+   const rows=inbox.rows.filter(row=>!row.feedback?.trim());
+   detail.innerHTML=rows.map((row,index)=>`<form class="staff-feedback" data-feedback="${index}"><h3>${esc(row.name)}</h3><p class="staff-work">${esc(row.body)}</p>
+    <label>Nhận xét<textarea name="feedback" required maxlength="5000" rows="3"></textarea></label><button class="primary">Gửi nhận xét</button></form>`).join('')||'<p class="muted">Bài nộp đã được nhận xét.</p>';
+   detail.querySelectorAll('[data-feedback]').forEach(form=>form.onsubmit=event=>{
+    event.preventDefault();
+    const row=rows[Number(form.dataset.feedback)];
+    return run(event.submitter,async()=>{
+     await api('exerciseFeedback',{materialId,studentId:row.userId,submittedAt:row.submittedAt,body:form.elements.feedback.value});
+     toast('Đã gửi nhận xét.');
+     if(main.isConnected&&expected===request)renderPortal('grading');
+    });
+   });
+  }catch(error){if(detail.isConnected&&expected===request)detail.textContent=error.message;}
+ }));
+}
 const riskList=rows=>rows.length?`<ul class="plain risk">${rows.map(r=>`<li><button class="link" data-student="${esc(r.id)}">${esc(r.name)}</button> <small class="muted">${esc(r.className)}</small><br>${r.risks.map(x=>`<span class="chip warn">${esc(x)}</span>`).join(' ')}</li>`).join('')}</ul>`:'<p class="muted small">Không có học sinh nào cần cảnh báo. 👍</p>';
 function bindStudentLinks(root){root.querySelectorAll('[data-student]').forEach(b=>b.onclick=()=>{PT.student=b.dataset.student;renderPortal('report')})}
 /* ---------- classes ---------- */
@@ -234,7 +280,7 @@ async function assignView(m){const d=PT.data,now=Date.now();const mine=d.exams.f
  `<form class="card" id="as-form"><div class="p-form-grid"><div><label for="as-class">Lớp</label><select id="as-class" required>${classOpts(PT.cls,false,true)}</select></div><div><label for="as-exam">Đề</label><select id="as-exam" required></select></div>
  <div><label for="as-open">Mở lúc</label><input type="datetime-local" id="as-open" required value="${localISO(now)}"></div><div><label for="as-close">Đóng lúc</label><input type="datetime-local" id="as-close" required value="${localISO(now+7*86400000)}"></div>
  <div><label for="as-limit">Số lượt làm tối đa</label><input type="number" id="as-limit" min="1" max="20" value="1"></div><div><label for="as-show">Hiện đáp án</label><select id="as-show"><option value="after_close">Sau khi đóng bài</option><option value="after_submit">Ngay sau khi nộp</option><option value="never">Không hiện</option></select></div></div><div class="form-row"><button class="primary">Giao bài</button></div></form>
- <div class="section-head"><h2>Bài đã giao</h2></div><div class="table-wrap"><table class="p-table"><thead><tr><th>Bài</th><th>Lớp</th><th>Mở</th><th>Đóng</th><th>Lượt</th><th>Đáp án</th><th>Trạng thái</th><th></th></tr></thead><tbody>${d.assignments.map(a=>`<tr><td><b>${esc(a.title)}</b></td><td>${esc(a.className)}</td><td><small>${fmtD(a.opensAt)}</small></td><td><small>${fmtD(a.closesAt)}</small></td><td>${a.attemptLimit||'—'}</td><td><small>${({after_close:'Sau khi đóng',after_submit:'Sau khi nộp',never:'Không'})[a.showAnswers]||'Theo đề'}</small></td><td>${a.disabled?'<span class="st st-muted">Đã hủy</span>':now<a.opensAt?'<span class="st st-muted">Sắp mở</span>':now<a.closesAt?'<span class="st st-info">Đang mở</span>':'<span class="st st-ok">Đã đóng</span>'}</td><td class="row-actions"><button class="ghost sm" data-astats="${esc(a.examId)}" data-aclass="${esc(a.classId||'')}">Kết quả</button>${!a.disabled&&(isAdminP()||a.ownerId===user.id&&d.classes.some(c=>c.name===a.className&&c.canManage))?`<button class="ghost sm" data-aclose="${esc(a.id)}">Hủy</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8" class="muted">Chưa giao bài nào.</td></tr>'}</tbody></table></div>`;
+ <section class="staff-panel" id="assignment-progress"><h2>Tiến độ nộp bài</h2><p class="muted">Đang tải…</p></section><div class="section-head"><h2>Bài đã giao</h2></div><div class="table-wrap"><table class="p-table"><thead><tr><th>Bài</th><th>Lớp</th><th>Mở</th><th>Đóng</th><th>Lượt</th><th>Đáp án</th><th>Trạng thái</th><th></th></tr></thead><tbody>${d.assignments.map(a=>`<tr><td><b>${esc(a.title)}</b></td><td>${esc(a.className)}</td><td><small>${fmtD(a.opensAt)}</small></td><td><small>${fmtD(a.closesAt)}</small></td><td>${a.attemptLimit||'—'}</td><td><small>${({after_close:'Sau khi đóng',after_submit:'Sau khi nộp',never:'Không'})[a.showAnswers]||'Theo đề'}</small></td><td>${a.disabled?'<span class="st st-muted">Đã hủy</span>':now<a.opensAt?'<span class="st st-muted">Sắp mở</span>':now<a.closesAt?'<span class="st st-info">Đang mở</span>':'<span class="st st-ok">Đã đóng</span>'}</td><td class="row-actions"><button class="ghost sm" data-astats="${esc(a.examId)}" data-aclass="${esc(a.classId||'')}">Kết quả</button>${!a.disabled&&(isAdminP()||a.ownerId===user.id&&d.classes.some(c=>c.name===a.className&&c.canManage))?`<button class="ghost sm" data-aclose="${esc(a.id)}">Hủy</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8" class="muted">Chưa giao bài nào.</td></tr>'}</tbody></table></div>`;
  const classSelect=m.querySelector('#as-class'), examSelect=m.querySelector('#as-exam');
  const populate=()=>{
   const c=d.classes.find(row=>row.id===classSelect.value);
@@ -248,7 +294,13 @@ async function assignView(m){const d=PT.data,now=Date.now();const mine=d.exams.f
  classSelect.onchange=populate;populate();
  $('#as-form').onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{await api('assignmentSave',{classId:$('#as-class').value,examId:$('#as-exam').value,opensAt:new Date($('#as-open').value).toISOString(),closesAt:new Date($('#as-close').value).toISOString(),attemptLimit:+$('#as-limit').value,showAnswers:$('#as-show').value});toast('Đã giao bài.');renderPortal('assign')})};
  m.querySelectorAll('[data-aclose]').forEach(b=>b.onclick=()=>run(b,async()=>{if(!confirm('Hủy bài giao này? Học sinh sẽ không thấy bài nữa.'))return;await api('assignmentClose',{id:b.dataset.aclose});renderPortal('assign')}));
- m.querySelectorAll('[data-astats]').forEach(b=>b.onclick=()=>{PT.exam=b.dataset.astats;PT.cls=b.dataset.aclass;renderPortal('analytics')})}
+ m.querySelectorAll('[data-astats]').forEach(b=>b.onclick=()=>{PT.exam=b.dataset.astats;PT.cls=b.dataset.aclass;renderPortal('analytics')})
+ const progress=m.querySelector('#assignment-progress');
+ try{
+  const {assignments}=await api('assignmentProgress');
+  if(progress?.isConnected)progress.innerHTML='<h2>Tiến độ nộp bài</h2>'+assignmentRows(assignments);
+ }catch(error){if(progress?.isConnected)progress.querySelector('p').textContent=error.message;}
+}
 /* ---------- exam builder ---------- */
 async function builderView(m){const d=PT.data;const mine=d.exams.filter(e=>e.ownerId||(isAdminP()&&e.custom));
  m.innerHTML=head('Tạo đề','Chọn từng câu từ ngân hàng (kể cả câu bạn tự nhập) hoặc tạo ngẫu nhiên theo ma trận bài × mức độ.',`<span class="pill">Ngân hàng: ${d.bankSize.mcq} TN · ${d.bankSize.tf} Đ/S</span>`)+
