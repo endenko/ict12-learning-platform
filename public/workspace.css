@@ -100,10 +100,6 @@ footer { font-size: .875rem; color: var(--muted); }
 .workspace-login .login-form .primary { width: 100%; }
 .workspace-login .rules { padding-top: .9rem; margin-top: 1rem; border-top: 1px solid var(--line); font-size: .9rem; }
 .workspace-login .rules p { margin: 0; }
-.workspace-login .role-links { display: flex; flex-wrap: wrap; gap: .3rem; padding: .3rem; border-radius: 12px; background: var(--surface-2); }
-.workspace-login .role-links a { flex: 1 0 auto; padding: .55rem .45rem; color: var(--ink); text-align: center; text-decoration: none; border-radius: 8px; font-weight: 650; font-size: .85rem; }
-.workspace-login .role-links a:hover { color: var(--brand); }
-.workspace-login .role-links a[aria-current="page"] { background: var(--surface); color: var(--brand); box-shadow: 0 1px 3px #17305b24; }
 
 .student-main, .p-main { min-width: 0; }
 .student-title { margin: 0 0 1.5rem; padding-bottom: .9rem; border-bottom: 1px solid var(--line); }
@@ -564,23 +560,6 @@ body[data-role] :is(.workspace-login .login-intro,.portal .p-head-feature,.admin
 [data-theme="dark"] body[data-role] .primary { color: var(--paper); }
 
 
-/* Login role accents also identify each tab before selection. */
-.workspace-login .role-links { background: var(--paper); border: 1px solid var(--line); }
-.workspace-login .role-links [data-login-role="student"] { --login-accent: #195991; --login-tint: #e1eefc; }
-.workspace-login .role-links [data-login-role="teacher"] { --login-accent: #245f46; --login-tint: #e1f0e7; }
-.workspace-login .role-links [data-login-role="admin"] { --login-accent: #5d3986; --login-tint: #eee5f7; }
-.workspace-login .role-links [data-login-role] {
-  color: var(--login-accent);
-  background: var(--login-tint);
-  box-shadow: none;
-}
-.workspace-login .role-links [data-login-role]:hover {
-  background: color-mix(in srgb, var(--login-accent) 12%, var(--login-tint));
-}
-.workspace-login .role-links [data-login-role][aria-current="page"] {
-  background: var(--login-accent);
-  color: #fff;
-}
 .workspace-login .login-hero-image {
   /* Fade the baked background at the border without tinting the artwork. */
   mask-image:
@@ -599,3 +578,42 @@ body[data-role] :is(.workspace-login .login-intro,.portal .p-head-feature,.admin
 .assessment-body ul { list-style: none; margin: 0; padding: 0; }
 .assessment-body li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
 @media (max-width: 620px) { .assessment-body { grid-template-columns: 1fr; justify-items: center; } .assessment-body > div { width: 100%; } }
+
+/* Administration */
+.portal-admin { --admin-border: var(--line); }
+.portal-admin .p-side { border: 1px solid var(--admin-border); }
+.portal-admin .admin-nav-group { margin-block: .8rem; }
+.admin-nav-group > p { margin: 0 .55rem .3rem; color: var(--muted); font-size: .76rem; font-weight: 700; }
+.portal-admin .p-side [hidden], #admin-exam-more[hidden] { display:none; }
+.admin-desk-head { padding: clamp(1.2rem,3vw,2.2rem); background: var(--role-hue,var(--surface-2)); border: 1px solid var(--admin-border); border-radius: 18px; margin-bottom: 1rem; }
+.admin-desk-head h1 { margin: .2rem 0 .35rem; font-size: clamp(1.65rem,3.5vw,2.5rem); line-height: 1.22; }
+.admin-desk-head > p:last-child { margin: 0; color: var(--muted); }
+.admin-desk-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .75rem; margin: 0 0 1rem; }
+.admin-desk-metrics > div { padding: .9rem; display:grid; grid-template-columns: auto minmax(0,1fr); gap: .45rem; align-items:center; background: var(--surface); border: 1px solid var(--admin-border); border-radius: 14px; }
+.admin-desk-metrics dt { grid-column: 1/-1; color: var(--muted); font-size: .8rem; }
+.admin-desk-metrics dd { grid-row: 1; grid-column: 2; margin: 0; font-size: 1.6rem; font-weight: 750; }
+.admin-desk-panels, .admin-settings-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; margin-bottom: 1rem; }
+.admin-desk-panel { padding: clamp(1rem,2.5vw,1.5rem); margin-bottom: .75rem; }
+.admin-desk-panel h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
+.admin-action { width:100%; display:grid; grid-template-columns: auto minmax(0,1fr) auto; align-items:center; gap:.65rem; background:var(--surface); color:var(--ink); border:1px solid var(--admin-border); border-radius:12px; text-align:left; padding:.75rem; }
+.admin-action + .admin-action { margin-top:.45rem; }
+.admin-settings-grid .admin-action + .admin-action { margin-top:0; }
+.admin-action:hover { background: var(--surface-2); border-color: var(--brand); }
+.admin-action small { display:block; margin-top:.2rem; color:var(--muted); }
+.admin-action > span:last-child { color:var(--brand); font-weight:700; }
+.admin-grade-table th,.admin-grade-table td { padding:.55rem .4rem; text-align:left; }
+.admin-owner-list { list-style:none; margin:0 0 .75rem; padding:0; }
+.admin-owner-list li { display:flex; gap:.75rem; justify-content:space-between; padding:.45rem 0; border-bottom:1px solid var(--admin-border); }
+.admin-owner-list span, .admin-exam-row summary small { color:var(--muted); }
+.admin-filters { display:flex; flex-wrap:wrap; gap:.75rem; margin:.65rem 0; }
+.admin-filters label { flex:1 1 150px; }
+.admin-exam-row { margin: .55rem 0; padding:.9rem; }
+.admin-exam-row summary { cursor:pointer; }
+.admin-exam-row summary small { margin-left:.55rem; }
+.admin-exam-row form { padding-top:.8rem; }
+@media(max-width:950px){.admin-desk-metrics{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:650px){.admin-desk-panels,.admin-settings-grid{grid-template-columns:1fr;}}
+
+.portal-admin .admin-action .workspace-icon,.portal-admin .admin-desk-metrics .workspace-icon {inline-size:2rem;block-size:2rem;display:grid;place-items:center;border-radius:8px;background:var(--icon-bg,var(--surface-2));color:var(--icon-ink,var(--brand));font-style:normal;}
+
+@media(max-width:980px){.portal-admin .admin-nav-group{display:flex;align-items:center;gap:3px;flex:none;margin:0;padding-inline:.25rem;border-left:1px solid var(--admin-border);}.portal-admin .admin-nav-group>p{display:none}.portal-admin .admin-nav-group[hidden]{display:none;}}

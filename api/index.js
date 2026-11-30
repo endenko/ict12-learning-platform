@@ -159,6 +159,13 @@ async function handler(req,res){res.setHeader('Cache-Control','no-store');res.se
  if(L.ACTIONS.has(action))return await L.handle({settings,meta,hash,throttle},u,action,data,res);
  if(P.ACTIONS.has(action)){if(!isStaff)err('Không có quyền giáo viên.',403);return await P.handle({settings,meta,hash,throttle},u,action,data,res)}
  if(!isAdmin)err('Không có quyền quản trị.',403);
+ if(action==='adminSettings'){
+  if(data.section==='examSettings')return res.status(200).json({exams:(await settings()).map(meta)});
+  if(data.section==='curriculum')return res.status(200).json({curriculum:await curriculum(),lessons,exams:(await settings()).filter(e=>!e.grade&&!e.ownerId&&!e.custom).map(meta)});
+  if(data.section==='import')return res.status(200).json({lessons});
+  if(data.section==='ranking')return res.status(200).json({preferences:{leaderboard:!!(await preferences()).leaderboard}});
+  err('Mục cấu hình không hợp lệ.');
+ }
  if(action==='adminData'){
   let attempts=await db('list','attempts');for(let i=0;i<attempts.length;i++)attempts[i]=await reconcile(attempts[i]);const users=(await db('list','users')).map(publicUser);return res.status(200).json({users,exams:(await settings()).map(meta),attempts:attempts.map(summary).sort((a,b)=>b.startedAt.localeCompare(a.startedAt)),lessons,classes:(await db('list','classes')).map(clean),assignments:(await db('list','assignments')).map(clean),preferences:{leaderboard:!!(await preferences()).leaderboard},curriculum:await curriculum()});
  }

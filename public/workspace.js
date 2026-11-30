@@ -23,11 +23,6 @@ function resetWorkspaceAccount() {
   tab = user?.role === 'student' ? 'theory' : 'lessons';
 }
 
-function entryRole() {
-  const path = location.pathname.replace(/\/$/, '');
-  return Object.keys(roleEntry).find(role => roleEntry[role].path === path) || 'student';
-}
-
 function setWorkspace(role) {
   document.body.dataset.role = role;
   document.title = `${roleEntry[role].label} · Learning Quizz · Tin học THPT`;
@@ -45,7 +40,7 @@ const iconSets = [
   ['gold',{assignments:'✓',assign:'✓',builder:'✎',lessons:'▤',leaderboard:'★'}],
   ['mint',{practice:'⌁',forum:'◇',history:'◴',help:'?',live:'●',legacy:'↩'}],
   ['rose',{analysis:'▥',analytics:'▥',results:'▥',students:'♙',bulletin:'✦',announce:'✦'}],
-  ['slate',{password:'⚿',preferences:'⚙',more:'···'}]
+  ['slate',{settings:'⚙',password:'⚿',preferences:'⚙',more:'···'}]
 ];
 const workspaceIcons = Object.fromEntries(iconSets.flatMap(([tone,icons])=>Object.entries(icons).map(([key,glyph])=>[key,{tone,glyph}])));
 function workspaceIcon(key) {
@@ -204,24 +199,19 @@ function studentProfile(host) {
 }
 
 function renderLoginWorkspace() {
-  const role = entryRole();
-  setWorkspace(role);
-  const audience = {
-    student: ['Học Tin học theo lộ trình', 'Học lý thuyết, luyện câu hỏi và theo dõi tiến độ từng bài.'],
-    teacher: ['Từ bài giảng đến lớp học', 'Soạn học liệu, giao bài và xem kết quả theo lớp.'],
-    admin: ['Điều hành lớp học', 'Quản lý tài khoản, phân công giáo viên và theo dõi các lớp.']
-  }[role];
-  const roles = Object.entries(roleEntry);
+  setWorkspace('student');
+  document.title = 'Đăng nhập · Learning Quizz';
+  if (location.pathname !== '/') history.replaceState(history.state, '', '/');
   app.innerHTML = `<section class="start-layout workspace-login">
     <div class="login-intro">
       <div class="login-intro-copy">
-        <h1>${audience[0]}</h1>
-        <p class="lead">${audience[1]}</p>
+        <h1>Học Tin học cùng Learning Quizz</h1>
+        <p class="lead">Học, giao bài và theo dõi kết quả Tin học THPT.</p>
       </div>
       <img class="login-hero-image" src="/ict12-study-hero.webp" alt="" width="960" height="640" fetchpriority="high">
     </div>
     <form class="card login-form" id="login-form">
-      <nav class="role-links" aria-label="Chọn vai trò đăng nhập">${roles.map(([id,entry]) => `<a href="${entry.path}" data-login-role="${id}" ${id===role?'aria-current="page"':''}>${entry.label}</a>`).join('')}</nav>
+
       <h2>Đăng nhập</h2>
       <div class="field">
         <label for="username">Tên đăng nhập</label>
@@ -239,16 +229,7 @@ function renderLoginWorkspace() {
     </form>
   </section>`;
   const form = $('#login-form');
-  form.querySelectorAll('[data-login-role]').forEach(link => {
-    link.onclick = event => {
-      if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      if (link.dataset.loginRole === role || form.querySelector('[type="submit"]').disabled) return;
-      history.pushState(null, '', link.getAttribute('href'));
-      renderLoginWorkspace();
-      app.querySelector('[data-login-role][aria-current="page"]').focus({preventScroll:true});
-    };
-  });
+
   form.onsubmit = async event => {
     event.preventDefault();
     const button = form.querySelector('button');
@@ -324,10 +305,6 @@ async function bootWorkspace() {
     login();
   }
 }
-
-addEventListener('popstate', () => {
-  if (!user && app.querySelector('#login-form')) renderLoginWorkspace();
-});
 
 bootWorkspace();
 

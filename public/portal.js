@@ -22,38 +22,102 @@ const heatColor=l=>!l.total?'h-none':l.total<5?'h-few':l.accuracy>=85?'h-4':l.ac
 function heatmap(ls){return`<div class="heat" role="list">${ls.map(l=>`<div class="hcell ${heatColor(l)}" role="listitem" title="Khối ${l.grade||12} · Bài ${lessonNumber(l.id)} – ${esc(l.title)}: ${l.total?l.accuracy+'% đúng / '+l.total+' lượt':'chưa có dữ liệu'}"><b>${l.id}</b><span>${l.total?l.accuracy+'%':'–'}</span></div>`).join('')}</div><div class="heat-legend"><span class="hcell h-1"></span>&lt;50% <span class="hcell h-2"></span>50–64 <span class="hcell h-3"></span>65–84 <span class="hcell h-4"></span>≥85 <span class="hcell h-few"></span>ít dữ liệu <span class="hcell h-none"></span>chưa làm</div>`}
 const hbars=rows=>rows.length?`<div class="hbars">${rows.map(r=>`<div class="hbar"><span class="hb-label">${esc(r.label)}</span><span class="hb-track"><i style="width:${Math.max(2,r.value)}%" class="${r.value<50?'bad':r.value<65?'warn':'ok'}"></i></span><b>${r.value}%</b></div>`).join('')}</div>`:'<p class="small muted">Chưa có dữ liệu.</p>';
 /* ---------- shell ---------- */
-function menu(){const teacher=[['overview','Tổng quan'],['classes','Lớp học'],['students','Học sinh'],['analytics','Phân tích lớp'],['assign','Giao bài'],['builder','Tạo đề'],['bank','Ngân hàng câu hỏi'],['announce','Thông báo'],['learn','Tự học & tài liệu'],['live','Trực tuyến'],['password','Mật khẩu']];
-  if(!isAdminP())return teacher;
-  return [
-    ['overview','Vận hành hệ thống'],['teachers','Tài khoản giáo viên'],
-    ['classes','Phân công lớp'],['students','Hồ sơ học sinh'],
-    ['assign','Bài giao toàn trường'],['builder','Biên soạn đề'],
-    ['bank','Ngân hàng câu hỏi'],['learn','Học liệu dùng chung'],
-    ['analytics','Báo cáo toàn trường'],['announce','Thông báo'],
-    ['live','Phiên trực tuyến'],['password','Mật khẩu']
-  ];
+const adminGroups=[
+  ['Quản lý trường',[['classes','Lớp học'],['teachers','Giáo viên'],['students','Học sinh']]],
+  ['Dạy và học',[['assign','Bài được giao'],['builder','Biên soạn đề'],['bank','Ngân hàng câu hỏi'],['learn','Học liệu'],['announce','Thông báo']]],
+  ['Theo dõi',[['analytics','Báo cáo'],['live','Trực tuyến']]],
+  ['Hệ thống',[['settings','Cài đặt']]]
+];
+const teacherMenu=[['overview','Tổng quan'],['classes','Lớp học'],['students','Học sinh'],['analytics','Phân tích lớp'],['assign','Giao bài'],['builder','Tạo đề'],['bank','Ngân hàng câu hỏi'],['announce','Thông báo'],['learn','Tự học & tài liệu'],['live','Trực tuyến'],['password','Mật khẩu']];
+const adminSettingsItems=[
+  ['examSettings','Cấu hình bộ đề','Mở hoặc đóng đề, chỉnh số lượt làm và thời điểm xem đáp án.'],
+  ['curriculum','Phạm vi và học kỳ','Điều chỉnh phân phối học kỳ cho ngân hàng Tin học 12.'],
+  ['import','Nhập đề từ tệp','Thêm đề từ danh sách câu hỏi có sẵn.'],
+  ['ranking','Bảng xếp hạng','Chọn có hiển thị bảng xếp hạng cho học sinh đã đăng nhập.'],
+  ['password','Đổi mật khẩu','Cập nhật mật khẩu của tài khoản đang đăng nhập.']
+];
+const adminSettingPages=new Set(adminSettingsItems.map(([key])=>key));
+let portalRenderId=0;
+function portalNav(current,adminMode){
+ const button=([id,name])=>`<button type="button" data-pv="${id}" ${id===current?'aria-current="page" class="on"':''}>${workspaceIcon(id)}<span>${name}</span></button>`;
+ if(!adminMode)return teacherMenu.map(button).join('');
+ return button(['overview','Tổng quan'])+adminGroups.map(([label,items])=>`<section class="admin-nav-group"><p>${label}</p>${items.map(button).join('')}</section>`).join('');
 }
-async function renderPortal(view){if(view)PT.view=view;clearInterval(PT.liveTimer);
- app.innerHTML=`<section data-view="${esc(PT.view)}" class="portal ${isAdminP()?'portal-admin':'portal-teacher'}"><aside class="p-side no-print" aria-label="${isAdminP()?'Điều hướng vận hành quản trị':'Điều hướng giáo viên'}"><div class="p-who"><span class="p-avatar">${esc((user.name||'?').trim().split(' ').at(-1)[0]||'G')}</span><div><b>${esc(user.name)}</b><small>${isAdminP()?'Quản trị viên · toàn trường':'Giáo viên'}</small></div></div><input class="p-find" type="search" aria-label="Tìm chức năng" placeholder="Tìm chức năng…"><p class="p-find-empty" hidden>Chưa có mục phù hợp.</p><nav aria-label="Chức năng theo vai trò">${menu().map(([id,name])=>`<button type="button" data-pv="${id}" ${PT.view===id?"aria-current=\"page\"":""} class="${PT.view===id||(PT.view==='report'&&id==='students')||(PT.view==='teacher'&&id==='teachers')?'on':''}">${workspaceIcon(id)}<span>${name}</span></button>`).join('')}${isAdminP()?`<button type="button" data-pv="legacy" class="legacy">${workspaceIcon("legacy")}<span>Về thiết lập hệ thống</span></button>`:''}</nav></aside><div class="p-main" id="p-main"><p class="loading">Đang tải…</p></div></section>`;
- const find=document.querySelector('.p-find');
+async function renderPortal(view){
+ const expected=++portalRenderId;
+ if(view)PT.view=view;
+ const current=PT.view, adminMode=isAdminP();
+ const active=({report:'students',teacher:'teachers'})[current]||(adminSettingPages.has(current)&&adminMode?'settings':current);
+ clearInterval(PT.liveTimer);
+ app.innerHTML=`<section data-view="${esc(current)}" class="portal ${adminMode?'portal-admin':'portal-teacher'}">
+  <aside class="p-side no-print" aria-label="${adminMode?'Điều hướng quản trị':'Điều hướng giáo viên'}">
+   <div class="p-who"><span class="p-avatar" aria-hidden="true">${esc((user.name||'?').trim().split(' ').at(-1)[0]||'G')}</span><div><b>${esc(user.name)}</b><small>${adminMode?'Quản trị viên':'Giáo viên'}</small></div></div>
+   <input class="p-find" type="search" aria-label="Tìm chức năng" placeholder="Tìm chức năng…"><p class="p-find-empty" hidden>Chưa có mục phù hợp.</p>
+   <nav aria-label="Chức năng theo vai trò">${portalNav(active,adminMode)}</nav>
+  </aside><div class="p-main" id="p-main"><p class="loading">Đang tải…</p></div></section>`;
+ const find=app.querySelector('.p-find'), main=app.querySelector('#p-main');
+ const side=find.closest('aside');
  const fold=value=>value.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
+ const links=[...side.querySelectorAll('[data-pv]')];
  find.oninput=()=>{
-  const buttons=[...find.closest('aside').querySelectorAll('[data-pv]')];
-  buttons.forEach(button=>button.hidden=!fold(button.textContent).includes(fold(find.value.trim())));
-  find.nextElementSibling.hidden=buttons.some(button=>!button.hidden);
+  const query=fold(find.value.trim());
+  links.forEach(button=>button.hidden=!fold(button.textContent).includes(query));
+  side.querySelectorAll('.admin-nav-group').forEach(group=>group.hidden=!group.querySelector('button:not([hidden])'));
+  find.nextElementSibling.hidden=links.some(button=>!button.hidden);
  };
- document.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>{if(b.dataset.pv==='legacy'){tab='students';return renderAdmin()}PT.student=null;renderPortal(b.dataset.pv)});
- const m=$('#p-main');try{if(!PT.data||['overview','classes','students','assign','announce','builder','teachers'].includes(PT.view))PT.data=await api('portalData');const V={overview:isAdminP()?adminOverview:overview,classes:classesView,students:studentsView,report:reportView,analytics:analyticsView,assign:assignView,builder:builderView,bank:bankView,announce:announceView,live:liveView,learn:el=>learnPortalView(el),teachers:teachersView,teacher:teacherView,password:el=>passwordHTML(el)}[PT.view]||overview;await V(m)}catch(e){m.innerHTML=`<div class="empty"><h2>Chưa tải được dữ liệu</h2><p>${esc(e.message)}</p><button class="primary" id="p-retry">Thử lại</button></div>`;$('#p-retry').onclick=()=>renderPortal()}}
+ links.forEach(button=>button.onclick=()=>{PT.student=null;renderPortal(button.dataset.pv)});
+ try{
+  if(adminMode&&current==='overview'){
+   const data=await api('adminOverview');
+   if(expected===portalRenderId&&main.isConnected)adminOverview(main,data);
+   return;
+  }
+  if(adminMode&&(current==='settings'||adminSettingPages.has(current))){
+   const data=['ranking','curriculum','examSettings','import'].includes(current)?await api('adminSettings',{section:current}):null;
+   if(expected===portalRenderId&&main.isConnected)adminSettingsView(main,current,data);
+   return;
+  }
+  const data=!PT.data||['overview','classes','students','assign','announce','builder','teachers'].includes(current)?await api('portalData'):PT.data;
+  if(expected!==portalRenderId||!main.isConnected)return;
+  PT.data=data;
+  const routes={overview,classes:classesView,students:studentsView,report:reportView,analytics:analyticsView,assign:assignView,builder:builderView,bank:bankView,announce:announceView,live:liveView,learn:el=>learnPortalView(el),teachers:teachersView,teacher:teacherView,password:passwordHTML};
+  await (routes[current]||overview)(main);
+ }catch(e){
+  if(expected!==portalRenderId||!main.isConnected)return;
+  main.innerHTML=`<div class="empty"><h2>Chưa tải được dữ liệu</h2><p>${esc(e.message)}</p><button class="primary" data-retry>Thử lại</button></div>`;
+  main.querySelector('[data-retry]').onclick=()=>renderPortal(current);
+ }
+}
+function adminSettingsView(main,current,data){
+ if(current==='settings'){
+  main.innerHTML=head('Cài đặt hệ thống','')+`<div class="admin-settings-grid">${adminSettingsItems.map(([key,label,detail])=>`<button type="button" class="admin-action" data-settings="${key}">${workspaceIcon(key)}<span><strong>${label}</strong><small>${detail}</small></span><span aria-hidden="true">›</span></button>`).join('')}</div>`;
+  main.querySelectorAll('[data-settings]').forEach(b=>b.onclick=()=>renderPortal(b.dataset.settings));
+  return;
+ }
+ const label=adminSettingsItems.find(([key])=>key===current)[1];
+ main.innerHTML=head(label,'','<button type="button" data-settings-back class="ghost">Về Cài đặt</button>')+'<div id="admin-content"></div>';
+ main.querySelector('[data-settings-back]').onclick=()=>renderPortal('settings');
+ const content=main.querySelector('#admin-content');
+ if(data)admin=data;
+ if(current==='import'){importHTML(content,data.lessons);return;}
+ ({examSettings:examsHTML,curriculum:curriculumHTML,ranking:rankingSettings,password:passwordHTML})[current](content);
+}
 const head=(t,s,actions='')=>`<div class="p-head ${PT.view==='overview'?'p-head-feature':''}"><div><p class="eyebrow">${isAdminP()?'Quản trị hệ thống':'Không gian giáo viên'}</p><h1>${t}</h1>${s?`<p class="muted">${s}</p>`:''}</div><div class="p-actions">${actions}</div>${PT.view==='overview'?'<img class="p-head-art" src="/ict12-study-hero.webp" alt="" width="960" height="640">':''}</div>`;
 const metric=(v,l,cls='')=>`<div class="metric ${cls}"><strong>${v}</strong><span>${l}</span></div>`;
 const classOpts=(sel,all=false,write=false)=>(all?'<option value="">Tất cả lớp được cấp quyền</option>':'')+PT.data.classes.filter(c=>!write||c.canManage&&!c.disabled).map(c=>`<option value="${esc(c.id)}" ${sel===c.id?'selected':''}>${esc(c.name)} (${c.students} HS)</option>`).join('');
 /* ---------- overview ---------- */
-async function adminOverview(m){
-  const data=PT.data;
-  m.innerHTML=head('Quản lý nhà trường','Tài khoản, lớp học và phân công giảng dạy.')+staffShortcuts(true)+
-    `<div class="metric-grid p-metrics">${metric(data.teachers.length,'Giáo viên')}${metric(data.classes.filter(c=>!c.disabled).length,'Lớp đang hoạt động')}${metric(data.students.filter(s=>!s.locked).length,'Học sinh đang hoạt động')}</div>
-`;
-  m.querySelectorAll('[data-go]').forEach(button=>button.onclick=()=>renderPortal(button.dataset.go));
+function adminOverview(main,data){
+ const {counts,byGrade,missingOwners}=data;
+ const tasks=[['classes','Lớp học','Tạo lớp và phân công giáo viên.'],['teachers','Giáo viên','Quản lý tài khoản và quyền phụ trách.'],['students','Học sinh','Xem và cập nhật hồ sơ theo lớp.']];
+ main.innerHTML=`<header class="admin-desk-head"><p class="eyebrow">Quản trị hệ thống</p><h1>Tổng quan nhà trường</h1><p>Quản lý lớp học và tài khoản từ một nơi.</p></header>
+  <dl class="admin-desk-metrics">${[['classes','Lớp đang hoạt động',counts.classes],['teachers','Giáo viên hoạt động',counts.teachers],['students','Học sinh hoạt động',counts.students],['assign','Lớp cần phân công',counts.missingOwners]].map(([key,label,value])=>`<div>${workspaceIcon(key)}<dt>${label}</dt><dd>${fmt(value)}</dd></div>`).join('')}</dl>
+  <div class="admin-desk-panels"><section class="card admin-desk-panel"><h2>Thao tác nhanh</h2>
+  ${tasks.map(([key,label,detail])=>`<button type="button" class="admin-action" data-admin-go="${key}">${workspaceIcon(key)}<span><strong>${label}</strong><small>${detail}</small></span><span aria-hidden="true">›</span></button>`).join('')}</section>
+  <section class="card admin-desk-panel"><h2>Quy mô theo khối</h2><table class="admin-grade-table"><thead><tr><th scope="col">Khối</th><th scope="col">Lớp</th><th scope="col">Học sinh</th></tr></thead>
+     <tbody>${byGrade.map(row=>`<tr><th scope="row">Khối ${row.grade}</th><td>${fmt(row.classes)}</td><td>${fmt(row.students)}</td></tr>`).join('')}</tbody></table></section></div>
+  <section class="card admin-desk-panel"><h2>Lớp cần phân công</h2>
+  ${missingOwners.length?`<ul class="admin-owner-list">${missingOwners.map(c=>`<li><strong>${esc(c.name)}</strong><span>${fmt(c.students)} học sinh</span></li>`).join('')}</ul><button type="button" class="ghost" data-admin-go="classes">Mở danh sách lớp</button>`:'<p class="muted">Tất cả lớp đang hoạt động đã có giáo viên phụ trách.</p>'}</section>`;
+ main.querySelectorAll('[data-admin-go]').forEach(b=>b.onclick=()=>renderPortal(b.dataset.adminGo));
 }
 async function overview(m){const d=PT.data,now=Date.now(),act=d.assignments.filter(a=>!a.disabled&&a.closesAt>now);
  m.innerHTML=head('Tổng quan giảng dạy','Bài sắp đến hạn, tiến độ học sinh và thao tác theo lớp.')+

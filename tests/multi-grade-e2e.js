@@ -170,6 +170,16 @@ test('12-account grade, access, scoring and browser audit',async t=>{
   assert.deepEqual(admin.analytics.summary,analytics.summary);
   console.log('PASS teacher scope / administrator',g,names[g].length);
  }
+ const overview=await call('qa-quan-tri','adminOverview');
+ assert.deepEqual(overview.counts,{students:8,teachers:3,classes:3,missingOwners:0});
+ assert.deepEqual(overview.byGrade.map(row=>[row.grade,row.classes,row.students]),[[10,1,3],[11,1,3],[12,1,2]]);
+ await call('qa-teacher-10','adminOverview',{},403);
+ await call('qa-student-10-1','adminOverview',{},403);
+ await call('qa-teacher-11','adminSettings',{section:'examSettings'},403);
+ const config=await call('qa-quan-tri','adminSettings',{section:'curriculum'});
+ assert.equal(config.lessons.filter(l=>l.id<=28).length,28);
+ assert(config.exams.some(e=>e.id==='midterm-1'));
+ assert(config.exams.every(e=>e.grade===12));
  const all=await call('qa-quan-tri','portalData');
  assert.equal(all.classes.length,3);
  assert.equal(all.students.length,8);
@@ -186,11 +196,14 @@ test('12-account grade, access, scoring and browser audit',async t=>{
   page.on('pageerror',e=>errors.push(e.message));
   async function signIn(actor,route){
    await page.context().clearCookies();
-   await page.goto(base+'/'+route);
+   await page.goto(base);
+   await page.locator('#login-form').waitFor();
+   assert.equal(await page.locator('[data-login-role]').count(),0);
    await page.locator('#username').fill(actor);
    await page.locator('#password').fill(pw);
    await page.locator('#login-form button[type="submit"]').click();
    await page.locator('#logout').waitFor();
+   await page.waitForURL(base+'/'+route);
   }
   await signIn(tracked[10].id,'student');
   await page.getByRole('heading',{name:'Tin học 10',exact:true}).waitFor();
@@ -217,8 +230,19 @@ test('12-account grade, access, scoring and browser audit',async t=>{
   assert.equal(await page.getByText(names[11][0],{exact:true}).count(),0);
   await page.screenshot({path:'qa-evidence/giao-vien-lop-10.png'});
   await signIn('qa-quan-tri','admin');
-  await page.getByText('Quản trị Learning Quizz',{exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Tổng quan nhà trường',exact:true}).waitFor();
   await page.screenshot({path:'qa-evidence/quan-tri.png'});
+  await page.locator('[data-pv="settings"]').click();
+  await page.locator('[data-settings="examSettings"]').click();
+  await page.locator('#admin-exam-grade').selectOption('10');
+  await page.locator('#admin-exam-query').fill('vong lap for');
+  await page.getByText('Hiển thị 5 / 5 đề').waitFor();
+  await page.locator('[data-settings-back]').click();
+  await page.locator('[data-settings="curriculum"]').click();
+  await page.locator('#curriculum-form [data-lesson-semester]').first().waitFor();
+  assert.equal(await page.locator('#curriculum-form [data-lesson-semester]').count(),28);
+  await page.locator('[data-pv="classes"]').click();
+  await page.getByText('10A9',{exact:true}).first().waitFor();
   assert.deepEqual(errors,[]);
   console.log('PASS browser and screenshots');
  }
