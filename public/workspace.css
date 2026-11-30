@@ -581,5 +581,10 @@ body[data-role] :is(.workspace-login .login-intro,.portal .p-head-feature,.admin
   background: var(--login-accent);
   color: #fff;
 }
-.workspace-login .login-hero-image { mix-blend-mode: multiply; }
-[data-theme="dark"] .workspace-login .login-hero-image { mix-blend-mode: normal; }
+.workspace-login .login-hero-image {
+  /* Fade the baked background at the border without tinting the artwork. */
+  mask-image:
+    linear-gradient(to bottom, transparent, #000 13%, #000 94%, transparent),
+    linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+  mask-composite: intersect;
+}
