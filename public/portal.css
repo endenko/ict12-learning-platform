@@ -43,3 +43,12 @@ ul.plain{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;g
 @media (max-width:560px){.p-main .card{padding:16px}.metric-grid.mini{grid-template-columns:repeat(2,1fr)!important}.hbar{grid-template-columns:1fr 1fr 40px}.qtext{max-width:240px}.p-toolbar input,.p-toolbar select{max-width:100%;width:100%}.rp-rating{align-items:flex-start}}
 @media print{.top,footer,.p-side,.no-print,.tabs,.welcome,.hero-grid,#toast,.theme-toggle,button.link,form{display:none!important}.portal{display:block;padding:0}.card{box-shadow:none!important;break-inside:avoid;border:1px solid #ccc!important}.scroll-y{max-height:none!important;overflow:visible!important}body{background:#fff!important;color:#000}
  body.printing-slips>*:not(.print-slips){display:none!important}body.printing-slips .print-slips{display:grid!important;grid-template-columns:1fr 1fr;gap:10px}.slip{border:1px dashed #555;padding:12px;display:flex;flex-direction:column;gap:4px;break-inside:avoid;font-size:14px}}
+.class-access-dialog {
+  width: min(34rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+.class-access-dialog::backdrop { background: rgb(15 23 42 / 45%); }
+.class-access-dialog fieldset { margin-block: 1rem; }
+.class-access-dialog .pick-inline { display: flex; align-items: center; gap: .5rem; }
+.class-access-dialog .pick-inline input { width: auto; }

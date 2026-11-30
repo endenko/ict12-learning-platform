@@ -223,7 +223,7 @@ function classLibrary(host) {
 function teachingStudio(host){
   const box=document.createElement('section');box.className='card studio';
   box.innerHTML=`<h2>Góc soạn bài cùng Chip</h2><form><div class="studio-fields">
-    <label>Lớp nhận bài<select name="classId" required>${classOpts(PT.cls)}</select></label>
+    <label>Lớp nhận bài<select name="classId" required>${classOpts(PT.cls,false,true)}</select></label>
     <label>Khối<select name="grade"><option>10</option><option>11</option><option>12</option></select></label>
     <label>Học liệu<select name="kind"><option value="lesson">Bài giảng</option><option value="exercise">Bài thực hành</option>${user.role==='teacher'?'<option value="exam">Đề trắc nghiệm</option>':''}</select></label>
     <label>Chủ đề ma trận<select name="topic">${['A · Máy tính và xã hội','B · Mạng và Internet','C · Tổ chức thông tin','D · Đạo đức số','E · Ứng dụng','F · Giải quyết vấn đề','G · Hướng nghiệp'].map(t=>`<option value="${t[0]}">${t}</option>`).join('')}</select></label></div>
@@ -237,8 +237,9 @@ function teachingStudio(host){
     const tasks=PT.data.announcements.filter(a=>a.materialKind==='exercise');
     inbox.innerHTML='<h2>Bài thực hành đã giao</h2>'+tasks.map(t=>`<details class="shelf-item"><summary>${esc(t.title)} · ${esc(t.className)}</summary><button class="ghost" data-inbox="${esc(t.id)}">Xem bài nộp</button><div></div></details>`).join('')+(tasks.length?'':'<p>Chưa có bài thực hành.</p>');
     for(const button of inbox.querySelectorAll('[data-inbox]'))button.onclick=()=>run(button,async()=>{
-      const materialId=button.dataset.inbox,{rows}=await api('exerciseInbox',{materialId}),panel=button.nextElementSibling;
-      panel.innerHTML=rows.map((r,i)=>`<article><h3>${esc(r.name)}</h3><p>${esc(r.body)}</p><form data-row="${i}"><label>Nhận xét<textarea required maxlength="5000">${esc(r.feedback||'')}</textarea></label><button class="ghost">Gửi nhận xét</button><output></output></form></article>`).join('')||'<p>Chưa có bài nộp.</p>';
+      const materialId=button.dataset.inbox,{rows,canManage}=await api('exerciseInbox',{materialId}),panel=button.nextElementSibling;
+      const feedback=(r,i)=>canManage?`<form data-row="${i}"><label>Nhận xét<textarea required maxlength="5000">${esc(r.feedback||'')}</textarea></label><button class="ghost">Gửi nhận xét</button><output></output></form>`:`<p>${esc(r.feedback||'Chưa có nhận xét.')}</p>`;
+      panel.innerHTML=rows.map((r,i)=>`<article><h3>${esc(r.name)}</h3><p>${esc(r.body)}</p>${feedback(r,i)}</article>`).join('')||'<p>Chưa có bài nộp.</p>';
       for(const form of panel.querySelectorAll('form'))form.onsubmit=ev=>{ev.preventDefault();const r=rows[Number(form.dataset.row)];run(ev.submitter,async()=>{await api('exerciseFeedback',{materialId,studentId:r.userId,submittedAt:r.submittedAt,body:form.querySelector('textarea').value});form.querySelector('output').textContent='Đã gửi nhận xét.';});};
     });
   }
