@@ -562,3 +562,24 @@ body[data-role] :is(.workspace-login .login-intro,.portal .p-head-feature,.admin
 }
 
 [data-theme="dark"] body[data-role] .primary { color: var(--paper); }
+
+
+/* Login role accents also identify each tab before selection. */
+.workspace-login .role-links { background: var(--paper); border: 1px solid var(--line); }
+.workspace-login .role-links [data-login-role="student"] { --login-accent: #195991; --login-tint: #e1eefc; }
+.workspace-login .role-links [data-login-role="teacher"] { --login-accent: #245f46; --login-tint: #e1f0e7; }
+.workspace-login .role-links [data-login-role="admin"] { --login-accent: #5d3986; --login-tint: #eee5f7; }
+.workspace-login .role-links [data-login-role] {
+  color: var(--login-accent);
+  background: var(--login-tint);
+  box-shadow: none;
+}
+.workspace-login .role-links [data-login-role]:hover {
+  background: color-mix(in srgb, var(--login-accent) 12%, var(--login-tint));
+}
+.workspace-login .role-links [data-login-role][aria-current="page"] {
+  background: var(--login-accent);
+  color: #fff;
+}
+.workspace-login .login-hero-image { mix-blend-mode: multiply; }
+[data-theme="dark"] .workspace-login .login-hero-image { mix-blend-mode: normal; }

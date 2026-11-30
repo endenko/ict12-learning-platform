@@ -221,7 +221,7 @@ function renderLoginWorkspace() {
       <img class="login-hero-image" src="/ict12-study-hero.webp" alt="" width="960" height="640" fetchpriority="high">
     </div>
     <form class="card login-form" id="login-form">
-      <nav class="role-links" aria-label="Chọn vai trò đăng nhập">${roles.map(([id,entry]) => `<a href="${entry.path}" ${id===role?'aria-current="page"':''}>${entry.label}</a>`).join('')}</nav>
+      <nav class="role-links" aria-label="Chọn vai trò đăng nhập">${roles.map(([id,entry]) => `<a href="${entry.path}" data-login-role="${id}" ${id===role?'aria-current="page"':''}>${entry.label}</a>`).join('')}</nav>
       <h2>Đăng nhập</h2>
       <div class="field">
         <label for="username">Tên đăng nhập</label>
@@ -239,6 +239,16 @@ function renderLoginWorkspace() {
     </form>
   </section>`;
   const form = $('#login-form');
+  form.querySelectorAll('[data-login-role]').forEach(link => {
+    link.onclick = event => {
+      if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (link.dataset.loginRole === role || form.querySelector('[type="submit"]').disabled) return;
+      history.pushState(null, '', link.getAttribute('href'));
+      renderLoginWorkspace();
+      app.querySelector('[data-login-role][aria-current="page"]').focus({preventScroll:true});
+    };
+  });
   form.onsubmit = async event => {
     event.preventDefault();
     const button = form.querySelector('button');
@@ -314,6 +324,10 @@ async function bootWorkspace() {
     login();
   }
 }
+
+addEventListener('popstate', () => {
+  if (!user && app.querySelector('#login-form')) renderLoginWorkspace();
+});
 
 bootWorkspace();
 
