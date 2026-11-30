@@ -14,13 +14,13 @@ function resetWorkspaceAccount() {
   currentAccountId = accountId;
   clearTimeout(LS.flushTimer);
   clearInterval(PT.liveTimer);
-  Object.assign(LS, { data: null, lesson: null, view: 'path', query: '', flushTimer: null, staffData: null, fc: null });
+  Object.assign(LS, { data: null, lesson: null, view: 'path', topic: null, cur: null, anchor: null, query: '', flushTimer: null, staffData: null, fc: null });
   Object.assign(LS.staff, { tab: 'progress', cls: '', lesson: 1, draft: null });
   Object.assign(PT, { data: null, student: null, cls: '', exam: '', cart: [], live: null, teacher: null, report: null });
   Object.assign(UI, { examFilter: 'all', query: '', semester: 'all', status: 'all', reviewFilter: 'wrong', mixLesson: null });
   dashboard = null;
   admin = null;
-  tab = 'lessons';
+  tab = user?.role === 'student' ? 'theory' : 'lessons';
 }
 
 function entryRole() {
@@ -39,43 +39,30 @@ function openWorkspace(role) {
   if (location.pathname !== path) history.replaceState(history.state, '', path);
 }
 
-const studentGroups = [
-  ['Học tập', [['lessons','Bài học'],['library','Học liệu lớp'],['theory','Lý thuyết'],['exams','Đề kiểm tra'],['practice','Luyện tập'],['assignments','Bài được giao']]],
-  ['Theo dõi', [['progress','Tiến độ'],['history','Lịch sử làm bài'],['analysis','Phân tích câu trả lời'],['report','Báo cáo của tôi'],['leaderboard','Bảng xếp hạng']]],
-  ['Lớp học', [['forum','Hỏi đáp'],['bulletin','Thông báo']]],
-  ['Tài khoản', [['help','Hướng dẫn'],['password','Đổi mật khẩu']]]
+const studentTabs = [
+  ['theory','Học','⌘'],['library','Học liệu lớp','▤'],['assignments','Bài được giao','✓'],
+  ['practice','Luyện tập','⌁'],['progress','Tiến độ','▥'],['lessons','Đề theo bài'],['exams','Đề kiểm tra'],
+  ['history','Lịch sử làm bài'],['analysis','Phân tích câu trả lời'],['report','Báo cáo của tôi'],
+  ['leaderboard','Bảng xếp hạng'],['forum','Hỏi đáp'],['bulletin','Thông báo'],
+  ['help','Hướng dẫn'],['password','Đổi mật khẩu']
 ];
-const studentTabs = studentGroups.flatMap(([, items]) => items);
 
 function studentNavigation() {
-  const excluded = lowerGrade() ? new Set(['theory','exams','practice']) : new Set();
+  const excluded = lowerGrade() ? new Set(['lessons','exams','practice']) : new Set();
+  const link = ([key,label,icon]) => `<button type="button" data-tab="${key}" ${tab===key?'aria-current="page"':''}>${icon?`<i aria-hidden="true">${icon}</i>`:''}<span>${label}</span></button>`;
+  const more = studentTabs.slice(5).filter(([key]) => !excluded.has(key));
   return `<nav class="student-nav no-print" aria-label="Điều hướng học tập">
-    ${studentGroups.map(([title, items]) => `<section>
-      <h2>${title}</h2><div>${items.filter(([key]) => !excluded.has(key)).map(([key,label]) => `<button type="button" data-tab="${key}" ${tab === key ? 'aria-current="page"' : ''}>${label}</button>`).join('')}</div>
-    </section>`).join('')}
+    <div class="study-nav-main">${studentTabs.slice(0,5).filter(([key])=>!excluded.has(key)).map(link).join('')}</div>
+    <details class="study-nav-more" ${more.some(([key])=>key===tab)?'open':''}>
+      <summary><i aria-hidden="true">···</i>Thêm</summary><div>${more.map(link).join('')}</div>
+    </details>
   </nav>`;
 }
 
 function studentHero() {
-  const className = esc(user.className || 'Tin học THPT');
-  if (tab !== 'lessons') return `<header class="student-title"><p>${className}</p><h1>${esc(studentTabs.find(([id]) => id === tab)?.[1] || 'Học tập')}</h1></header>`;
-  const assigned = dashboard.assignments.length;
-  const younger = lowerGrade();
-  return `<header class="student-title study-hero">
-    <div class="study-hero-copy">
-    <p class="study-context">${className}</p><h1>Mở bài học tiếp theo</h1>
-    <div class="student-overview">
-      <span><strong>${dashboard.progress.count}</strong> lượt làm đã hoàn thành</span>
-      <span><strong>${assigned}</strong> bài được giao</span>
-      ${dashboard.progress.streak ? `<span class="study-streak"><strong>${dashboard.progress.streak}</strong> ngày học liên tiếp</span>` : ''}
-    </div>
-    <div class="hero-actions">
-      <button class="primary" data-student-go="${younger ? 'library' : 'theory'}">${younger ? 'Mở học liệu lớp' : 'Vào lộ trình tự học'}</button>
-      <button class="ghost" data-student-go="assignments">Xem bài được giao</button>
-    </div>
-    </div>
-    <img class="study-hero-image" src="/ict12-study-hero.webp" alt="" width="960" height="640">
-  </header>`;
+  if (tab === 'theory') return '';
+  const label = studentTabs.find(([id]) => id === tab)?.[1] || 'Học tập';
+  return `<header class="student-title"><p>${esc(user.className || 'Tin học THPT')}</p><h1>${esc(label)}</h1></header>`;
 }
 
 function renderLoginWorkspace() {
@@ -204,18 +191,26 @@ function matrixCard(rows) {
     <div class="matrix-scroll"><table><thead><tr><th>Chủ đề Tin học</th><th>Nhận biết</th><th>Thông hiểu</th><th>Vận dụng</th></tr></thead><tbody>
     ${rows.map(row=>`<tr><th scope="row">${esc(row.topic)} · ${esc(row.name)}</th>${cells(row)}</tr>`).join('')}</tbody></table></div></section>`;
 }
-function classLibrary(host) {
+function classLibrary(host, learning = false) {
   const materials = dashboard.announcements.filter(a=>a.materialKind);
   const starters=[
     {grade:10,title:'Python · Theo dấu một vòng lặp',body:'Đọc đoạn lệnh dưới đây và dự đoán ba dòng kết quả.\n\ns = 0\nfor i in range(1, 4):\n    s = s + i\n    print(s)\n\nLập hai cột i và s. Sau lượt đầu tiên, s bằng 1. Ở lượt thứ hai, cộng 2 vào giá trị đang giữ. Hãy tự hoàn thành lượt cuối, rồi chạy lại với range(1, 5).',check:'Các dòng lần lượt là 1, 3 và 6. Khi đổi cận trên thành 5, có thêm dòng 10.'},
     {grade:11,title:'Cơ sở dữ liệu · Chọn đúng bản ghi',body:'Bảng Sach gồm ba cột MaSach, TuaSach và NamXB. Thư viện có các sách A (2021), B (2023), C (2024). Hãy viết câu SQL lấy tên sách xuất bản từ năm 2023, mới nhất trước.\n\nGợi ý: SELECT chọn cột, WHERE lọc bản ghi, ORDER BY sắp xếp.',check:'SELECT TuaSach FROM Sach WHERE NamXB >= 2023 ORDER BY NamXB DESC; Kết quả theo thứ tự C, B. Dùng >= để giữ cả sách xuất bản năm 2023.'},
     {grade:12,title:'HTML · Viết nhãn cho ô nhập',body:'Tạo một ô nhập tên người dùng với thẻ input, sau đó dùng thẻ label để ghi nhãn. Hãy kiểm tra xem nhấp vào nhãn có đưa con trỏ vào ô nhập hay chưa.',check:'Đặt id="ten" cho input và for="ten" cho label. Hai giá trị phải trùng nhau. Khi nhấp vào nhãn, ô nhập sẽ nhận tiêu điểm.'}
   ];
-  host.innerHTML = '<section class="card"><h2>Học liệu giáo viên gửi lớp</h2><label>Khối <select id="shelf-grade"><option value="">Tất cả</option><option>10</option><option>11</option><option>12</option></select></label><div id="shelf-list"></div></section>';
-  const filter=host.querySelector('select'), list=host.querySelector('#shelf-list');
+  let grade = lowerGrade() || '12';
+  host.innerHTML = `<section class="study-library">${learning?`<header class="student-title"><p>${esc(user.className || 'Tin học THPT')}</p><h1>Tin học ${esc(grade)}</h1></header>`:''}
+    <div class="shelf-toolbar">
+      <div><h2>${learning?'Bài học của lớp':'Giáo viên gửi'}</h2></div>
+      ${learning?'':`<div class="shelf-filters" role="group" aria-label="Khối lớp">${[['','Tất cả'],['10','Lớp 10'],['11','Lớp 11'],['12','Lớp 12']].map(([value,label])=>`<button type="button" data-grade="${value}">${label}</button>`).join('')}</div>`}
+    </div><div id="shelf-list"></div></section>`;
+  const list=host.querySelector('#shelf-list');
   function show(){
-    const rows=materials.filter(a=>!filter.value||String(a.grade)===filter.value);
-    list.innerHTML=(rows.map(a=>`<details class="shelf-item"><summary><small>Khối ${esc(a.grade)} · ${a.materialKind==='lesson'?'Bài giảng':'Bài tập'}</small><strong>${esc(a.title)}</strong></summary><p>${esc(a.body)}</p>${a.materialKind==='exercise'?`<button class="ghost" data-work="${esc(a.id)}">Mở bài nộp của tôi</button><div data-sheet></div>`:''}<small>${esc(a.authorName)} · ${fmtD(a.createdAt)}</small></details>`).join('')||'<p>Chưa có học liệu cho lựa chọn này. Khi giáo viên gửi bài, bạn sẽ thấy ở đây.</p>')+'<h3>Bài tự học khởi động</h3>'+starters.filter(s=>!filter.value||String(s.grade)===filter.value).map(s=>`<details class="shelf-item"><summary><small>Tin học ${s.grade}</small><strong>${esc(s.title)}</strong></summary><p>${esc(s.body)}</p><details><summary>Đối chiếu sau khi tự làm</summary><p>${esc(s.check)}</p></details></details>`).join('');
+    const rows=materials.filter(a=>!grade||String(a.grade)===grade);
+    host.querySelectorAll('[data-grade]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.grade===grade)));
+    list.innerHTML=(rows.map(a=>`<details class="shelf-item"><summary><small>${a.materialKind==='lesson'?'Bài giảng':'Bài tập'} · Lớp ${esc(a.grade)}</small><strong>${esc(a.title)}</strong></summary><div class="shelf-content"><p>${esc(a.body)}</p>${a.materialKind==='exercise'?`<button class="ghost" data-work="${esc(a.id)}">Mở bài nộp của tôi</button><div data-sheet></div>`:''}<small>${esc(a.authorName)} · ${fmtD(a.createdAt)}</small></div></details>`).join('')||'<p class="shelf-empty">Chưa có bài giảng hoặc bài tập được gửi cho lớp ở khối này.</p>')
+      + '<h2 class="shelf-starter-title">Tự học khởi động</h2>'
+      + starters.filter(s=>!grade||String(s.grade)===grade).map(s=>`<details class="shelf-item"><summary><small>Tin học ${s.grade}</small><strong>${esc(s.title)}</strong></summary><div class="shelf-content"><h3>1. Làm thử</h3><p>${esc(s.body)}</p><details class="shelf-answer"><summary>2. Mở và đối chiếu đáp án</summary><p>${esc(s.check)}</p></details></div></details>`).join('');
     for(const button of list.querySelectorAll('[data-work]'))button.onclick=()=>run(button,async()=>{
       const materialId=button.dataset.work,{work}=await api('exerciseWork',{materialId}),sheet=button.nextElementSibling;
       sheet.innerHTML=`<form><label>Bài làm<textarea required rows="5" maxlength="5000"></textarea></label><button class="primary">Nộp bài làm</button></form><p>${work?'Đã nộp · '+fmtD(work.submittedAt):'Chưa nộp bài'}</p><p>${work?.feedback?'Giáo viên nhận xét: '+esc(work.feedback):''}</p>`;
@@ -223,7 +218,8 @@ function classLibrary(host) {
       sheet.querySelector('form').onsubmit=ev=>{ev.preventDefault();run(ev.submitter,async()=>{await api('exerciseSubmit',{materialId,body:sheet.querySelector('textarea').value});button.click();});};
     });
   }
-  filter.value=String(lowerGrade()||'');filter.onchange=show;show();
+  host.querySelectorAll('[data-grade]').forEach(b=>b.onclick=()=>{grade=b.dataset.grade;show()});
+  show();
 }
 function teachingStudio(host){
   const box=document.createElement('section');box.className='card studio';
