@@ -1,6 +1,19 @@
 const crypto=require('crypto'),{db,hash,password,verify,clean}=require('../lib/db'),E=require('../lib/engine'),lessons=require('../lib/lessons.json'),F=require('../lib/features'),{workbook}=require('../lib/xlsx'),C=require('../lib/curriculum'),legacyExams=require('../lib/legacy-exams-v2.json'),P=require('../lib/portal'),L=require('../lib/learn'),R=require('../lib/report'),AI=require('../lib/ai');
 const err=(msg,status=400)=>{const e=Error(msg);e.status=status;throw e};
 const publicUser=u=>({id:u.id,username:u.username,name:u.name,className:u.className,role:u.role,locked:u.locked,rankAlias:F.pseudonym(u.id)});
+const selfUser=u=>({...publicUser(u),profile:u.role==='student'?u.profile:undefined});
+const avatarChoices=new Set(['initials','orbit','code','spark','pixel','wave','leaf']);
+function profileInput(data){
+ const {displayName,avatar,photo}=data;
+ if(typeof displayName!=='string'||displayName.trim().length>32||/[\u0000-\u001f\u007f]/.test(displayName)||!avatarChoices.has(avatar))err('Tên hiển thị tối đa 32 ký tự và cần chọn một biểu tượng hợp lệ.');
+ if(typeof photo!=='string'||photo.length>32000)err('Ảnh đại diện vượt dung lượng cho phép.');
+ if(photo){
+  if(!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo))err('Ảnh đại diện cần ở định dạng JPEG.');
+  const encoded=photo.slice(23),image=Buffer.from(encoded,'base64');
+  if(image.length<4||image.toString('base64')!==encoded||image[0]!==255||image[1]!==216||image.at(-2)!==255||image.at(-1)!==217)err('Không đọc được ảnh đại diện.');
+ }
+ return {displayName:displayName.trim(),avatar,photo};
+}
 const meta=e=>({id:e.id,title:e.title,kind:e.kind,topics:e.topics,mcq:e.mcq.length,tf:e.tf.length,minutes:Math.ceil((e.mcq.length+4*e.tf.length)*40/60),open:e.open,attemptLimit:e.attemptLimit,showAnswers:e.showAnswers,maxViolations:e.maxViolations,semester:e.semester,scopeLessons:e.scopeLessons,mappingRecommended:e.mappingRecommended,variant:e.variant||1,lessonId:e.kind==='lesson'?e.mcq[0]?.lesson:undefined,termKey:e.termKey||(/^(midterm|final)-[12]$/.test(e.id)?e.id:undefined),custom:!!e.custom,description:e.description});
 async function curriculum(){return C.resolve((await preferences()).curriculum)}
 async function settings(){const custom=await db('list','exams'),c=await curriculum();const imported=custom.filter(x=>x.custom&&!x.deleted&&/^gv-/.test(x.id)&&Array.isArray(x.mcq)).map(x=>C.apply({seconds:40,...clean(x)},c));return [...E.exams.map(e=>C.apply({...e,...clean(custom.find(x=>x.id===e.id)||{})},c)),...imported]}
@@ -38,7 +51,7 @@ async function handler(req,res){res.setHeader('Cache-Control','no-store');res.se
   const username=String(data.username||'').trim().toLowerCase(),pass=String(data.password||'');if(!/^[a-z0-9._-]{3,50}$/.test(username)||pass.length>128)err('Tài khoản hoặc mật khẩu không đúng.',401);
   const ip=String(req.headers['x-forwarded-for']||req.socket?.remoteAddress||'').split(',')[0];await throttle(res,'login-ip:'+ip,300,900000);await throttle(res,'login-account:'+username,30,900000);const rateId=hash(username+'|'+ip),r=await db('get','rate',rateId);if(r&&r.until>Date.now()&&r.count>=8)err('Thử sai nhiều lần. Hãy chờ 15 phút.',429);
   const u=await db('get','users',username);if(!u||u.locked||!verify(pass,u.password)){await save('rate',{...(r||{}),id:rateId,count:r?.until>Date.now()?r.count+1:1,until:Date.now()+900000});err('Tài khoản hoặc mật khẩu không đúng.',401)}
-  if(r)await save('rate',{...r,count:0});const token=crypto.randomBytes(32).toString('hex');await save('sessions',{id:hash(token),userId:u.id,expires:Date.now()+12*3600000,sessionVersion:u.sessionVersion});res.setHeader('Set-Cookie',`ict12=${token}; HttpOnly; Path=/; SameSite=Strict; Max-Age=43200${process.env.LOCAL_DEV?'':'; Secure'}`);return res.status(200).json({user:publicUser(u)});
+  if(r)await save('rate',{...r,count:0});const token=crypto.randomBytes(32).toString('hex');await save('sessions',{id:hash(token),userId:u.id,expires:Date.now()+12*3600000,sessionVersion:u.sessionVersion});res.setHeader('Set-Cookie',`ict12=${token}; HttpOnly; Path=/; SameSite=Strict; Max-Age=43200${process.env.LOCAL_DEV?'':'; Secure'}`);return res.status(200).json({user:selfUser(u)});
  }
  const{u,s}=await auth(req);const isAdmin=u.role==='admin',isStaff=isAdmin||u.role==='teacher';await throttle(res,'api:'+u.id,180,60000);if(['exportXlsx','adminAnalysis'].includes(action))await throttle(res,'heavy:'+u.id,20,60000);
  if(action==='logout'){await save('sessions',{...s,revoked:true});res.setHeader('Set-Cookie','ict12=; HttpOnly; Path=/; SameSite=Strict; Max-Age=0; Secure');return res.status(200).json({ok:true})}
@@ -83,7 +96,13 @@ async function handler(req,res){res.setHeader('Cache-Control','no-store');res.se
   if(u.role==='teacher')await P.put(u,'announcements',post);else await save('announcements',post);
   return res.status(200).json({id:post.id});
  }
- if(action==='me')return res.status(200).json({user:publicUser(u),lessons});
+ if(action==='updateProfile'){
+  if(u.role!=='student')err('Tính năng hồ sơ dành cho học sinh.',403);
+  const profile=profileInput(data);
+  const saved=await save('users',{...u,profile});
+  return res.status(200).json({profile:saved?.profile||profile});
+ }
+ if(action==='me')return res.status(200).json({user:selfUser(u),lessons});
  if(action==='markNoticeRead'){
   if(u.role!=='student')err('Chỉ dành cho học sinh.',403);
   const notice=await db('get','announcements',String(data.id||''));
@@ -93,7 +112,7 @@ async function handler(req,res){res.setHeader('Cache-Control','no-store');res.se
   return res.status(200).json({ok:true});
  }
  if(action==='dashboard'){let attempts=await db('list','attempts',u.id);for(let i=0;i<attempts.length;i++)attempts[i]=await reconcile(attempts[i]);const myAssign=await assignmentsFor(u),all=await settings(),assignedIds=new Set(myAssign.map(a=>a.examId));const ann=u.className?(await db('list_in','announcements','className',{values:[u.className]})).filter(a=>!a.deleted&&!a.forum).map(clean).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).map(a=>({id:a.id,title:a.title,body:a.body,materialKind:a.materialKind,grade:a.grade,authorName:a.authorName,createdAt:a.createdAt})):[];const readIds=new Set((await db('list','preferences',u.id)).map(p=>p.noticeId).filter(Boolean));for(const n of ann)n.read=readIds.has(n.id);await touch(u,'dashboard');
- return res.status(200).json({user:publicUser(u),serverNow:Date.now(),exams:all.filter(e=>!e.ownerId||assignedIds.has(e.id)).map(meta),attempts:attempts.map(summary).sort((a,b)=>b.startedAt.localeCompare(a.startedAt)),lessons,curriculum:await curriculum(),assignments:myAssign.map(a=>({...a,title:a.title||all.find(e=>e.id===a.examId)?.title})),announcements:ann,preferences:{leaderboard:!!(await preferences()).leaderboard},progress:F.progress(attempts)})}
+ return res.status(200).json({user:selfUser(u),serverNow:Date.now(),exams:all.filter(e=>!e.ownerId||assignedIds.has(e.id)).map(meta),attempts:attempts.map(summary).sort((a,b)=>b.startedAt.localeCompare(a.startedAt)),lessons,curriculum:await curriculum(),assignments:myAssign.map(a=>({...a,title:a.title||all.find(e=>e.id===a.examId)?.title})),announcements:ann,preferences:{leaderboard:!!(await preferences()).leaderboard},progress:F.progress(attempts)})}
  if(action==='progress')return res.status(200).json({progress:F.progress(await db('list','attempts',u.id))});
  if(action==='leaderboard'){const pref=await preferences();if(!pref.leaderboard&&!isAdmin)return res.status(200).json({hidden:true,rows:[]});return res.status(200).json({hidden:!pref.leaderboard,rows:F.leaderboard(await db('list','attempts'),await db('list','users'),data.examId,isAdmin),rule:'Điểm tốt nhất mỗi đề; tổng thể = trung bình các điểm tốt nhất. Đồng điểm ưu tiên số đề. Không tính luyện câu sai, tài khoản khóa hoặc TEST.'})}
  if(['start','practiceWrong','practiceMix','practiceBookmarks'].includes(action)){

@@ -22,19 +22,19 @@ const heatColor=l=>!l.total?'h-none':l.total<5?'h-few':l.accuracy>=85?'h-4':l.ac
 function heatmap(ls){return`<div class="heat" role="list">${ls.map(l=>`<div class="hcell ${heatColor(l)}" role="listitem" title="Bài ${l.id} – ${esc(l.title)}: ${l.total?l.accuracy+'% đúng / '+l.total+' lượt':'chưa có dữ liệu'}"><b>${l.id}</b><span>${l.total?l.accuracy+'%':'–'}</span></div>`).join('')}</div><div class="heat-legend"><span class="hcell h-1"></span>&lt;50% <span class="hcell h-2"></span>50–64 <span class="hcell h-3"></span>65–84 <span class="hcell h-4"></span>≥85 <span class="hcell h-few"></span>ít dữ liệu <span class="hcell h-none"></span>chưa làm</div>`}
 const hbars=rows=>rows.length?`<div class="hbars">${rows.map(r=>`<div class="hbar"><span class="hb-label">${esc(r.label)}</span><span class="hb-track"><i style="width:${Math.max(2,r.value)}%" class="${r.value<50?'bad':r.value<65?'warn':'ok'}"></i></span><b>${r.value}%</b></div>`).join('')}</div>`:'<p class="small muted">Chưa có dữ liệu.</p>';
 /* ---------- shell ---------- */
-function menu(){const teacher=[['overview','◎','Tổng quan'],['classes','▦','Lớp học'],['students','☺','Học sinh'],['analytics','▤','Phân tích lớp'],['assign','✎','Giao bài'],['builder','✚','Tạo đề'],['bank','❏','Ngân hàng câu hỏi'],['announce','✉','Thông báo'],['learn','✦','Tự học & tài liệu'],['live','●','Trực tuyến'],['password','⚿','Mật khẩu']];
+function menu(){const teacher=[['overview','Tổng quan'],['classes','Lớp học'],['students','Học sinh'],['analytics','Phân tích lớp'],['assign','Giao bài'],['builder','Tạo đề'],['bank','Ngân hàng câu hỏi'],['announce','Thông báo'],['learn','Tự học & tài liệu'],['live','Trực tuyến'],['password','Mật khẩu']];
   if(!isAdminP())return teacher;
   return [
-    ['overview','◎','Vận hành hệ thống'],['teachers','▦','Tài khoản giáo viên'],
-    ['classes','▤','Phân công lớp'],['students','☺','Hồ sơ học sinh'],
-    ['assign','✎','Bài giao toàn trường'],['builder','✚','Biên soạn đề'],
-    ['bank','❏','Ngân hàng câu hỏi'],['learn','✦','Học liệu dùng chung'],
-    ['analytics','▤','Báo cáo toàn trường'],['announce','✉','Thông báo'],
-    ['live','●','Phiên trực tuyến'],['password','⚿','Mật khẩu']
+    ['overview','Vận hành hệ thống'],['teachers','Tài khoản giáo viên'],
+    ['classes','Phân công lớp'],['students','Hồ sơ học sinh'],
+    ['assign','Bài giao toàn trường'],['builder','Biên soạn đề'],
+    ['bank','Ngân hàng câu hỏi'],['learn','Học liệu dùng chung'],
+    ['analytics','Báo cáo toàn trường'],['announce','Thông báo'],
+    ['live','Phiên trực tuyến'],['password','Mật khẩu']
   ];
 }
 async function renderPortal(view){if(view)PT.view=view;clearInterval(PT.liveTimer);
- app.innerHTML=`<section data-view="${esc(PT.view)}" class="portal ${isAdminP()?'portal-admin':'portal-teacher'}"><aside class="p-side no-print" aria-label="${isAdminP()?'Điều hướng vận hành quản trị':'Điều hướng giáo viên'}"><div class="p-who"><span class="p-avatar">${esc((user.name||'?').trim().split(' ').at(-1)[0]||'G')}</span><div><b>${esc(user.name)}</b><small>${isAdminP()?'Quản trị viên · toàn trường':'Giáo viên'}</small></div></div><input class="p-find" type="search" aria-label="Tìm chức năng" placeholder="Tìm chức năng…"><p class="p-find-empty" hidden>Chưa có mục phù hợp.</p><nav>${menu().map(([id,ic,name])=>`<button data-pv="${id}" class="${PT.view===id||(PT.view==='report'&&id==='students')||(PT.view==='teacher'&&id==='teachers')?'on':''}"><i aria-hidden="true">${ic}</i><span>${name}</span></button>`).join('')}${isAdminP()?'<button data-pv="legacy" class="legacy"><i>↩</i><span>Về thiết lập hệ thống</span></button>':''}</nav></aside><div class="p-main" id="p-main"><p class="loading">Đang tải…</p></div></section>`;
+ app.innerHTML=`<section data-view="${esc(PT.view)}" class="portal ${isAdminP()?'portal-admin':'portal-teacher'}"><aside class="p-side no-print" aria-label="${isAdminP()?'Điều hướng vận hành quản trị':'Điều hướng giáo viên'}"><div class="p-who"><span class="p-avatar">${esc((user.name||'?').trim().split(' ').at(-1)[0]||'G')}</span><div><b>${esc(user.name)}</b><small>${isAdminP()?'Quản trị viên · toàn trường':'Giáo viên'}</small></div></div><input class="p-find" type="search" aria-label="Tìm chức năng" placeholder="Tìm chức năng…"><p class="p-find-empty" hidden>Chưa có mục phù hợp.</p><nav aria-label="Chức năng theo vai trò">${menu().map(([id,name])=>`<button type="button" data-pv="${id}" ${PT.view===id?"aria-current=\"page\"":""} class="${PT.view===id||(PT.view==='report'&&id==='students')||(PT.view==='teacher'&&id==='teachers')?'on':''}">${workspaceIcon(id)}<span>${name}</span></button>`).join('')}${isAdminP()?`<button type="button" data-pv="legacy" class="legacy">${workspaceIcon("legacy")}<span>Về thiết lập hệ thống</span></button>`:''}</nav></aside><div class="p-main" id="p-main"><p class="loading">Đang tải…</p></div></section>`;
  const find=document.querySelector('.p-find');
  const fold=value=>value.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
  find.oninput=()=>{

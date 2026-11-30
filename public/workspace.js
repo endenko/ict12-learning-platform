@@ -39,22 +39,36 @@ function openWorkspace(role) {
   if (location.pathname !== path) history.replaceState(history.state, '', path);
 }
 
+const iconSets = [
+  ['blue',{theory:'⌘',classes:'▦',overview:'◈',progress:'▥',portal:'◈',profile:'◉',report:'▥',statistics:'▥'}],
+  ['violet',{library:'▤',learn:'▤',bank:'▧',curriculum:'▦',teachers:'♙',exams:'▤'}],
+  ['gold',{assignments:'✓',assign:'✓',builder:'✎',lessons:'▤',leaderboard:'★'}],
+  ['mint',{practice:'⌁',forum:'◇',history:'◴',help:'?',live:'●',legacy:'↩'}],
+  ['rose',{analysis:'▥',analytics:'▥',results:'▥',students:'♙',bulletin:'✦',announce:'✦'}],
+  ['slate',{password:'⚿',preferences:'⚙',more:'···'}]
+];
+const workspaceIcons = Object.fromEntries(iconSets.flatMap(([tone,icons])=>Object.entries(icons).map(([key,glyph])=>[key,{tone,glyph}])));
+function workspaceIcon(key) {
+  const {tone,glyph}=workspaceIcons[key]||workspaceIcons.more;
+  return `<i class="workspace-icon" data-tone="${tone}" aria-hidden="true">${glyph}</i>`;
+}
+
 const studentTabs = [
-  ['theory','Học','⌘'],['library','Học liệu lớp','▤'],['assignments','Bài được giao','✓'],
-  ['practice','Luyện tập','⌁'],['progress','Tiến độ','▥'],['lessons','Đề theo bài'],['exams','Đề kiểm tra'],
-  ['history','Lịch sử làm bài'],['analysis','Phân tích câu trả lời'],['report','Báo cáo của tôi'],
-  ['leaderboard','Bảng xếp hạng'],['forum','Hỏi đáp'],['bulletin','Thông báo'],
-  ['help','Hướng dẫn'],['password','Đổi mật khẩu']
+  ['theory','Học'],['library','Học liệu lớp'],['assignments','Bài được giao'],
+  ['practice','Luyện tập'],['progress','Tiến độ'],['profile','Hồ sơ của tôi'],
+  ['lessons','Đề theo bài'],['exams','Đề kiểm tra'],['history','Lịch sử làm bài'],
+  ['analysis','Phân tích câu trả lời'],['report','Báo cáo của tôi'],['leaderboard','Bảng xếp hạng'],
+  ['forum','Hỏi đáp'],['bulletin','Thông báo'],['help','Hướng dẫn'],['password','Đổi mật khẩu']
 ];
 
 function studentNavigation() {
   const excluded = lowerGrade() ? new Set(['lessons','exams','practice']) : new Set();
-  const link = ([key,label,icon]) => `<button type="button" data-tab="${key}" ${tab===key?'aria-current="page"':''}>${icon?`<i aria-hidden="true">${icon}</i>`:''}<span>${label}</span></button>`;
-  const more = studentTabs.slice(5).filter(([key]) => !excluded.has(key));
+  const link = ([key,label]) => `<button type="button" data-tab="${key}" ${tab===key?'aria-current="page"':''}>${workspaceIcon(key)}<span>${label}</span></button>`;
+  const more = studentTabs.slice(6).filter(([key]) => !excluded.has(key));
   return `<nav class="student-nav no-print" aria-label="Điều hướng học tập">
-    <div class="study-nav-main">${studentTabs.slice(0,5).filter(([key])=>!excluded.has(key)).map(link).join('')}</div>
+    <div class="study-nav-main">${studentTabs.slice(0,6).filter(([key])=>!excluded.has(key)).map(link).join('')}</div>
     <details class="study-nav-more" ${more.some(([key])=>key===tab)?'open':''}>
-      <summary><i aria-hidden="true">···</i>Thêm</summary><div>${more.map(link).join('')}</div>
+      <summary>${workspaceIcon("more")}Thêm</summary><div>${more.map(link).join('')}</div>
     </details>
   </nav>`;
 }
@@ -63,6 +77,130 @@ function studentHero() {
   if (tab === 'theory') return '';
   const label = studentTabs.find(([id]) => id === tab)?.[1] || 'Học tập';
   return `<header class="student-title"><p>${esc(user.className || 'Tin học THPT')}</p><h1>${esc(label)}</h1></header>`;
+}
+
+const avatarOptions = [
+  ['initials','Chữ cái đầu','', 'slate'],['orbit','Quỹ đạo','◎','blue'],
+  ['code','Lập trình','‹/›','violet'],['spark','Tia sáng','✦','gold'],
+  ['pixel','Điểm ảnh','▦','rose'],['wave','Sóng','≈','mint'],['leaf','Mầm xanh','✿','mint']
+];
+const avatarById = Object.fromEntries(avatarOptions.map(option=>[option[0],option]));
+const identityName = (account,profile=account.profile) => profile?.displayName || account.name;
+function profileAvatar(account,profile=account.profile) {
+  if(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(profile?.photo||'')){
+    return `<span class="identity-avatar" aria-hidden="true"><img src="${esc(profile.photo)}" alt=""></span>`;
+  }
+  const [,,glyph,tone]=avatarById[profile?.avatar]||avatarById.initials;
+  const initial=Array.from(identityName(account,profile).trim().split(/\s+/).at(-1)||'?')[0];
+  return `<span class="identity-avatar" data-tone="${tone}" aria-hidden="true">${esc(glyph||initial.toLocaleUpperCase('vi'))}</span>`;
+}
+function accountIdentity(account) {
+  const name=identityName(account);
+  const role=roleEntry[account.role].label;
+  const content=`${profileAvatar(account)}<span class="identity-label"><strong>${esc(name)}</strong><small>${role}</small></span>`;
+  return account.role==='student'
+    ? `<button type="button" class="account-identity" id="account-profile" aria-label="Mở hồ sơ của tôi">${content}</button>`
+    : `<div class="account-identity">${content}</div>`;
+}
+
+async function avatarPhoto(file) {
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024) {
+    throw Error('Chọn ảnh JPG, PNG hoặc WebP tối đa 5 MB.');
+  }
+  const bitmap=await createImageBitmap(file);
+  try {
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=160;
+    const side=Math.min(bitmap.width,bitmap.height), ctx=canvas.getContext('2d',{alpha:false});
+    ctx.fillStyle='#fff';
+    ctx.fillRect(0,0,160,160);
+    ctx.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,160,160);
+    return canvas.toDataURL('image/jpeg',.72);
+  } finally {
+    bitmap.close();
+  }
+}
+
+function studentProfile(host) {
+  const owner=user;
+  const draft={displayName:'',avatar:'initials',photo:'',...owner.profile};
+  host.innerHTML=`<div class="profile-layout">
+    <form class="profile-editor" id="student-profile">
+      <div class="profile-preview"><div data-avatar-preview></div><div><h2 data-name-preview></h2><p>${esc(owner.className||'Học sinh')} · @${esc(owner.username)}</p></div></div>
+      <label for="display-name">Tên hiển thị</label>
+      <input id="display-name" maxlength="32" placeholder="${esc(owner.name)}" value="${esc(draft.displayName)}">
+      <fieldset class="avatar-options"><legend>Chọn biểu tượng</legend><div>${avatarOptions.map(([id,label])=>`<button type="button" aria-label="${label}" data-avatar="${id}" title="${label}">${profileAvatar(owner,{avatar:id,displayName:draft.displayName})}</button>`).join('')}</div></fieldset>
+      <div class="photo-tools">
+        <label for="profile-photo">Hoặc tải ảnh của bạn</label>
+        <input id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp">
+        <button type="button" class="link" data-clear-photo>Bỏ ảnh đã tải</button>
+      </div>
+      <button class="primary" type="submit">Lưu hồ sơ</button><p class="profile-status" role="status"></p>
+    </form>
+    <aside class="profile-links"><h2>Hoạt động của tôi</h2>${[['progress','Tiến độ'],['history','Lịch sử làm bài'],['report','Báo cáo của tôi'],['password','Đổi mật khẩu']].map(([key,label])=>`<button type="button" data-profile-go="${key}">${workspaceIcon(key)}<span>${label}</span><span aria-hidden="true">›</span></button>`).join('')}</aside>
+  </div>`;
+  const form=host.querySelector('form'),name=form.querySelector('#display-name'),file=form.querySelector('#profile-photo');
+  const clear=form.querySelector('[data-clear-photo]'),status=form.querySelector('[role="status"]');
+  const choices=[...form.querySelectorAll('[data-avatar]')],submit=form.querySelector('[type="submit"]');
+  let photoRequest=0;
+  function show() {
+    form.querySelector('[data-avatar-preview]').innerHTML=profileAvatar(owner,draft);
+    form.querySelector('[data-name-preview]').textContent=identityName(owner,draft);
+    choices.forEach(b=>b.setAttribute('aria-pressed',String(!draft.photo&&b.dataset.avatar===draft.avatar)));
+    clear.hidden=!draft.photo;
+  }
+  show();
+  name.oninput=()=>{draft.displayName=name.value.trim();status.textContent='';show()};
+  choices.forEach(b=>b.onclick=()=>{
+    photoRequest++;
+    draft.avatar=b.dataset.avatar;
+    draft.photo=file.value=status.textContent='';
+    submit.disabled=false;
+    show();
+  });
+  file.onchange=async()=>{
+    const image=file.files[0];
+    if(!image)return;
+    const request=++photoRequest;
+    status.textContent='';
+    submit.disabled=true;
+    try {
+      const photo=await avatarPhoto(image);
+      if(request!==photoRequest)return;
+      if(photo.length>32000)throw Error('Ảnh quá chi tiết. Hãy chọn ảnh nhẹ hơn.');
+      draft.photo=photo;
+      show();
+    } catch(error) {
+      if(request===photoRequest)status.textContent=error.message;
+    } finally {
+      if(request===photoRequest)submit.disabled=false;
+      file.value='';
+    }
+  };
+  clear.onclick=()=>{photoRequest++;draft.photo=file.value=status.textContent='';submit.disabled=false;show()};
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(submit.disabled)return;
+    form.inert=true;
+    status.textContent='Đang lưu…';
+    try {
+      const {profile}=await api('updateProfile',draft);
+      if(user?.id===owner.id){
+        user.profile=profile;
+        if(dashboard?.user?.id===owner.id)dashboard.user.profile=profile;
+        account();
+      }
+      status.textContent='Đã lưu hồ sơ.';
+    } catch(error) {
+      status.textContent=error.message;
+    } finally {
+      form.inert=false;
+    }
+  };
+  host.querySelectorAll('[data-profile-go]').forEach(b=>b.onclick=()=>{
+    tab=b.dataset.profileGo;
+    renderStudent().catch(e=>toast(e.message,true));
+  });
 }
 
 function renderLoginWorkspace() {
