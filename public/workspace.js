@@ -62,7 +62,7 @@ const studentTabs = [
 ];
 
 function studentNavigation() {
-  const excluded = lowerGrade() ? new Set(['lessons','exams','practice']) : new Set();
+  const excluded = new Set();
   const link = ([key,label]) => `<button type="button" data-tab="${key}" ${tab===key?'aria-current="page"':''}>${workspaceIcon(key)}<span>${label}</span></button>`;
   const more = studentTabs.slice(6).filter(([key]) => !excluded.has(key));
   return `<nav class="student-nav no-print" aria-label="Điều hướng học tập">
@@ -331,15 +331,36 @@ addEventListener('popstate', () => {
 
 bootWorkspace();
 
+function assessmentRadar(rows) {
+  if(!rows?.length)return '';
+  const axes=[['NB','Nhận biết'],['TH','Thông hiểu'],['VD','Vận dụng']].map(([id,label])=>{
+    const totals=rows.reduce((sum,row)=>({correct:sum.correct+row.cells[id].correct,total:sum.total+row.cells[id].total}),{correct:0,total:0});
+    return {label,...totals};
+  });
+  const point=(i,n)=>[150+84*n*Math.sin(i*2*Math.PI/3),104-84*n*Math.cos(i*2*Math.PI/3)].map(v=>v.toFixed(2)).join(',');
+  const full=axes.every(x=>x.total>0);
+  if(!axes.some(x=>x.total))return '<section class="card assessment-radar"><h2>Radar năng lực</h2><p>Chưa có bài nộp để đánh giá.</p></section>';
+  return `<section class="card assessment-radar"><h2>Radar năng lực</h2><div class="assessment-body">
+    <svg viewBox="0 0 300 198" role="img" aria-label="Tỉ lệ trả lời đúng theo mức độ nhận thức">
+      ${[.25,.5,.75,1].map(n=>`<polygon class="assessment-grid" points="${axes.map((_,i)=>point(i,n)).join(' ')}"/>`).join('')}
+      ${axes.map((_,i)=>{const [x,y]=point(i,1).split(',');return `<line class="assessment-grid" x1="150" y1="104" x2="${x}" y2="${y}"/>`;}).join('')}
+      ${full?`<polygon class="assessment-value" points="${axes.map((a,i)=>point(i,a.correct/a.total)).join(' ')}"/>`:''}
+      ${axes.map((a,i)=>{if(!a.total)return '';const [x,y]=point(i,a.correct/a.total).split(',');return `<circle cx="${x}" cy="${y}" r="4" class="assessment-point"/>`;}).join('')}
+      <text x="150" y="14" text-anchor="middle">Nhận biết</text><text x="256" y="163" text-anchor="middle">Thông hiểu</text><text x="44" y="163" text-anchor="middle">Vận dụng</text>
+    </svg>
+    <div><ul>${axes.map(a=>`<li><strong>${a.label}</strong> <span>${a.total?Math.round(a.correct/a.total*100)+'% · '+a.correct+'/'+a.total:'Chưa có dữ liệu'}</span></li>`).join('')}</ul>
+    ${full?'':'<p class="small muted">Vùng radar xuất hiện khi có dữ liệu ở cả ba mức.</p>'}</div></div></section>`;
+}
+
 function matrixCard(rows) {
-  if (!rows) return '';
+  if (!rows?.length) return '';
   const cells = row => ['NB','TH','VD'].map(level => {
     const {correct,total} = row.cells[level];
     if (!total) return '<td class="matrix-none" aria-label="Chưa có dữ liệu">—</td>';
     const percent = Math.round(correct * 100 / total);
     return `<td class="matrix-cell" data-tone="${percent>=80?'green':percent>=50?'gold':'pink'}"><b>${percent}%</b><small>${correct}/${total} đúng</small></td>`;
   }).join('');
-  return `<section class="card matrix"><h2>Ma trận năng lực</h2><p>Tỉ lệ trả lời đúng trong các bài kiểm tra đã nộp. Dấu — là ô chưa có dữ liệu.</p>
+  return assessmentRadar(rows)+`<section class="card matrix"><h2>Ma trận năng lực</h2><p>Tỉ lệ trả lời đúng trong các bài kiểm tra đã nộp. Dấu — là ô chưa có dữ liệu.</p>
     <div class="matrix-scroll"><table><thead><tr><th>Chủ đề Tin học</th><th>Nhận biết</th><th>Thông hiểu</th><th>Vận dụng</th></tr></thead><tbody>
     ${rows.map(row=>`<tr><th scope="row">${esc(row.topic)} · ${esc(row.name)}</th>${cells(row)}</tr>`).join('')}</tbody></table></div></section>`;
 }
@@ -418,6 +439,7 @@ function teachingStudio(host){
   };
 }
 
+function lessonNumber(id){return Number(id)>=1000?Number(id)%100:id;}
 function lowerGrade(){return /^(?:lớp\s*)?(10|11)/i.exec(user?.className||'')?.[1]||'';}
 
 async function classForum(host,classId) {

@@ -588,3 +588,14 @@ body[data-role] :is(.workspace-login .login-intro,.portal .p-head-feature,.admin
     linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
   mask-composite: intersect;
 }
+
+.assessment-radar { margin: 1rem 0; }
+.assessment-body { display: grid; grid-template-columns: minmax(170px, 300px) 1fr; gap: 1.5rem; align-items: center; }
+.assessment-body svg { width: 100%; max-width: 300px; }
+.assessment-body svg text { fill: var(--ink); font-size: 12px; font-family: var(--ui-font); }
+.assessment-grid { fill: none; stroke: var(--line); stroke-width: 1; }
+.assessment-value { fill: color-mix(in srgb, var(--brand) 18%, transparent); stroke: var(--brand); stroke-width: 2; }
+.assessment-point { fill: var(--brand); }
+.assessment-body ul { list-style: none; margin: 0; padding: 0; }
+.assessment-body li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+@media (max-width: 620px) { .assessment-body { grid-template-columns: 1fr; justify-items: center; } .assessment-body > div { width: 100%; } }
