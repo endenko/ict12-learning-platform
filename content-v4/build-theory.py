@@ -2,7 +2,7 @@
 """Build public/theory.json (lesson theory content) and lib/theory-index.json (server-side counts) from theory/*.txt."""
 import json, re, glob, sys, os
 ROOT = os.path.dirname(os.path.abspath(__file__))
-lessons = {l['id']: l for l in json.load(open(os.path.join(ROOT, '..', 'lib', 'lessons.json')))}
+lessons = {l['id']: l for l in json.load(open(os.path.join(ROOT, '..', 'lib', 'lessons.json'), encoding='utf-8'))}
 out = {}
 def blocks(lines):
     res, i = [], 0
@@ -68,6 +68,20 @@ for f in sorted(glob.glob(os.path.join(ROOT, 'theory', '*.txt'))):
         if len(les['cards']) < 6 or any(len(c) != 2 for c in les['cards']): errs.append('cards')
         if not 3 <= len(les['checks']) <= 5 or any(len(c['options']) != 4 or not c['explain'] for c in les['checks']): errs.append('checks')
         if errs: raise SystemExit(f'L{lid}: {errs}')
+        # Append revision items so saved indices of the original questions stay valid.
+        prompts = {item['q'] for item in les['checks']}
+        for i, card in enumerate(les['cards']):
+            if len(les['checks']) == 10: break
+            if card['front'] in prompts: continue
+            options = [card['back']]
+            for other in les['cards'][i+1:] + les['cards'][:i]:
+                if other['back'] not in options: options.append(other['back'])
+                if len(options) == 4: break
+            if len(options) != 4: raise ValueError(f'L{lid}: missing distinct options')
+            prompts.add(card['front'])
+            les['checks'].append({'q': card['front'], 'options': options, 'answer': 0,
+                                   'explain': "Theo thẻ ôn tập của bài, đáp án là " + card['back']})
+        if len(les['checks']) != 10: raise ValueError(f'L{lid}: expected ten questions')
         les['words'] = len(re.findall(r'\w+', json.dumps(les['sections'], ensure_ascii=False)))
         out[lid] = les
 missing = [i for i in range(1, 29) if i not in out]
