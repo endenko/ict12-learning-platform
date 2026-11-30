@@ -39,54 +39,52 @@ function openWorkspace(role) {
   if (location.pathname !== path) history.replaceState(history.state, '', path);
 }
 
-function robotArt() {
-  return '<div class="chip-robot" aria-hidden="true"><span class="chip-shell"><span class="chip-antenna"></span><span class="chip-screen"></span><i class="chip-leaf"></i></span><span class="chip-book"><i></i></span></div>';
+const studentGroups = [
+  ['Học tập', [['lessons','Bài học'],['library','Học liệu lớp'],['theory','Lý thuyết'],['exams','Đề kiểm tra'],['practice','Luyện tập'],['assignments','Bài được giao']]],
+  ['Theo dõi', [['progress','Tiến độ'],['history','Lịch sử làm bài'],['analysis','Phân tích câu trả lời'],['report','Báo cáo của tôi'],['leaderboard','Bảng xếp hạng']]],
+  ['Lớp học', [['forum','Hỏi đáp'],['bulletin','Thông báo']]],
+  ['Tài khoản', [['help','Hướng dẫn'],['password','Đổi mật khẩu']]]
+];
+const studentTabs = studentGroups.flatMap(([, items]) => items);
+
+function studentNavigation() {
+  const excluded = lowerGrade() ? new Set(['theory','exams','practice']) : new Set();
+  return `<nav class="student-nav no-print" aria-label="Điều hướng học tập">
+    ${studentGroups.map(([title, items]) => `<section>
+      <h2>${title}</h2><div>${items.filter(([key]) => !excluded.has(key)).map(([key,label]) => `<button type="button" data-tab="${key}" ${tab === key ? 'aria-current="page"' : ''}>${label}</button>`).join('')}</div>
+    </section>`).join('')}
+  </nav>`;
 }
 
 function studentHero() {
-  const isHome = tab === 'lessons';
-  if (!isHome) {
-    return `<div class="student-hero student-hero-compact"><div><h1>${esc(studentTabs.find(([id]) => id === tab)?.[1] || 'Không gian học tập')}</h1><p>${esc(user.className || 'Tin học 12')}</p></div></div>`;
-  }
-  const firstName = String(user.name || 'bạn').trim().split(/\s+/).at(-1);
-  const progress = dashboard.progress;
+  const className = esc(user.className || 'Tin học THPT');
+  if (tab !== 'lessons') return `<header class="student-title"><p>${className}</p><h1>${esc(studentTabs.find(([id]) => id === tab)?.[1] || 'Học tập')}</h1></header>`;
   const assigned = dashboard.assignments.length;
-  return `<div class="student-hero">
-    <div>
-      <h1>Hôm nay học gì, ${esc(firstName)}?</h1>
-      <p>Tin học · ${esc(user.className || 'Kết nối tri thức')}</p>
-      <p class="student-stats">${progress.count} lượt đã hoàn thành · ${progress.streak} ngày học liên tiếp</p>
-      <div class="hero-actions">
-        <button class="primary" data-student-go="${lowerGrade()?'library':'theory'}">Mở lộ trình tự học</button>
-        <button class="ghost" data-student-go="assignments">Xem nhiệm vụ${assigned ? ` (${assigned})` : ''}</button>
-      </div>
+  return `<header class="student-title">
+    <p>${className}</p><h1>Bài học</h1>
+    <div class="student-overview">
+      <span><strong>${dashboard.progress.count}</strong> lượt làm đã hoàn thành</span>
+      <span><strong>${assigned}</strong> bài được giao</span>
     </div>
-  </div><div class="quest-strip">
-    <button data-student-go="library"><span aria-hidden="true" class="quest-art"></span><b>Tủ học liệu</b><small>Bài giảng của lớp</small></button>
-    <button data-student-go="assignments"><span aria-hidden="true" class="quest-art"></span><b>Nhiệm vụ</b><small>Bài tập được giao</small></button>
-    <button data-student-go="report"><span aria-hidden="true" class="quest-art"></span><b>Vườn tiến bộ</b><small>Ma trận của mình</small></button>
-  </div>`;
+    <div class="hero-actions">
+      <button class="primary" data-student-go="${lowerGrade() ? 'library' : 'theory'}">${lowerGrade() ? 'Mở học liệu lớp' : 'Mở lộ trình tự học'}</button>
+      <button class="ghost" data-student-go="assignments">Xem bài được giao</button>
+    </div>
+  </header>`;
 }
-
-const studentTabs = [
-  ['lessons', 'Bài học'], ['library','Tủ học liệu lớp'],  ['theory', 'Học lý thuyết'], ['exams', 'Đề kiểm tra'],
-  ['practice', 'Luyện tập thông minh'], ['assignments', 'Bài được giao'],
-  ['progress', 'Tiến bộ & huy hiệu'], ['leaderboard', 'Bảng xếp hạng'],
-  ['history', 'Lịch sử'], ['analysis', 'Phân tích & ôn lại'],
-  ['forum','Góc hỏi đáp'], ['bulletin','Thông báo lớp'], ['report', 'Báo cáo của tôi'], ['help', 'Hướng dẫn'], ['password', 'Mật khẩu']
-];
 
 function renderLoginWorkspace() {
   const role = entryRole();
   setWorkspace(role);
   const audience = {
-    student: ['Góc học Tin học THPT', 'Xem bài giảng, luyện đề và theo dõi những phần bạn đã nắm vững.'],
-    teacher: ['Lớp học của bạn', 'Giao bài, theo dõi kết quả và chuẩn bị tài liệu cho từng lớp.'],
-    admin: ['Quản trị hệ thống', 'Quản lý tài khoản, phân công lớp và thiết lập nội dung dùng chung.']
+    student: ['Tin học THPT', 'Xem bài học, làm bài được giao và theo dõi kết quả của bạn.'],
+    teacher: ['Cổng giáo viên', 'Chuẩn bị học liệu, giao bài và xem kết quả theo lớp.'],
+    admin: ['Cổng quản trị', 'Quản lý tài khoản, phân công lớp và nội dung dùng chung.']
   }[role];
   const other = Object.entries(roleEntry).filter(([id]) => id !== role);
   app.innerHTML = `<section class="start-layout workspace-login">
     <div class="login-intro">
+      <p class="login-category">${roleEntry[role].label}</p>
       <h1>${audience[0]}</h1>
       <p class="lead">${audience[1]}</p>
     </div>
@@ -134,7 +132,7 @@ function aiStudyPanel(host, report) {
   if (!report.lessons.some(lesson => lesson.total >= 5)) return;
   const pane = document.createElement('section');
   pane.className = 'card ai-pane no-print';
-  pane.innerHTML = '<h2>Ôn tập cùng Chip</h2><p>Nhận gợi ý luyện tập theo những bài bạn đã làm đủ câu.</p><button class="ghost" type="button">Xem gợi ý AI</button><div role="status"></div>';
+  pane.innerHTML = '<h2>Gợi ý ôn tập</h2><p>Nhận gợi ý luyện tập theo những bài bạn đã làm đủ câu.</p><button class="ghost" type="button">Xem gợi ý AI</button><div role="status"></div>';
   host.prepend(pane);
   const button = pane.querySelector('button');
   const output = pane.querySelector('[role="status"]');
@@ -222,7 +220,7 @@ function classLibrary(host) {
 }
 function teachingStudio(host){
   const box=document.createElement('section');box.className='card studio';
-  box.innerHTML=`<h2>Góc soạn bài cùng Chip</h2><form><div class="studio-fields">
+  box.innerHTML=`<h2>Soạn học liệu</h2><form><div class="studio-fields">
     <label>Lớp nhận bài<select name="classId" required>${classOpts(PT.cls,false,true)}</select></label>
     <label>Khối<select name="grade"><option>10</option><option>11</option><option>12</option></select></label>
     <label>Học liệu<select name="kind"><option value="lesson">Bài giảng</option><option value="exercise">Bài thực hành</option>${user.role==='teacher'?'<option value="exam">Đề trắc nghiệm</option>':''}</select></label>
@@ -255,7 +253,7 @@ function teachingStudio(host){
   f.kind.onchange=()=>{draw(f.kind.value==='exam'?[{question:'',options:['','','',''],answer:0,level:'NB',explanation:''}]:[]);};
   form.querySelector('[data-draft]').onclick=async()=>{
     if(!f.title.reportValidity()||!f.classId.reportValidity())return;
-    const data=model();form.inert=true;status.textContent='Chip đang soạn bản nháp…';
+    const data=model();form.inert=true;status.textContent='Đang soạn bản nháp…';
     try{const {draft}=await api('teachingDraft',data);f.body.value=draft.body;draw(draft.questions);status.textContent='Đã có bản nháp. Bạn có thể sửa từng mục trước khi lưu.';}
     catch(error){status.textContent=error.message;}finally{form.inert=false;}
   };
@@ -287,8 +285,8 @@ function classBulletin(host){
 function staffShortcuts(admin) {
   const actions = admin
     ? [['teachers','Tài khoản giáo viên','Cấp và quản lý tài khoản'],['classes','Lớp học','Phân công giảng dạy'],['students','Hồ sơ học sinh','Xem danh sách theo lớp']]
-    : [['builder','Soạn bài cùng Chip','Bài giảng và đề kiểm tra'],['assign','Giao bài','Chọn lớp và hạn nộp'],['analytics','Ma trận của lớp','Xem tiến bộ từng em']];
+    : [['builder','Soạn học liệu','Bài giảng và đề kiểm tra'],['assign','Giao bài','Chọn lớp và hạn nộp'],['analytics','Ma trận của lớp','Xem tiến bộ từng em']];
   return `<div class="quest-strip staff-shortcuts">${actions.map(([key,title,subtitle]) =>
-    `<button type="button" data-go="${key}"><span aria-hidden="true" class="quest-art"></span><b>${title}</b><small>${subtitle}</small></button>`
+    `<button type="button" data-go="${key}"><b>${title}</b><small>${subtitle}</small></button>`
   ).join('')}</div>`;
 }
