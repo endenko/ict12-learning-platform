@@ -60,16 +60,21 @@ function studentHero() {
   const className = esc(user.className || 'Tin học THPT');
   if (tab !== 'lessons') return `<header class="student-title"><p>${className}</p><h1>${esc(studentTabs.find(([id]) => id === tab)?.[1] || 'Học tập')}</h1></header>`;
   const assigned = dashboard.assignments.length;
-  return `<header class="student-title">
-    <p>${className}</p><h1>Bài học</h1>
+  const younger = lowerGrade();
+  return `<header class="student-title study-hero">
+    <div class="study-hero-copy">
+    <p class="study-context">${className}</p><h1>Mở bài học tiếp theo</h1>
     <div class="student-overview">
       <span><strong>${dashboard.progress.count}</strong> lượt làm đã hoàn thành</span>
       <span><strong>${assigned}</strong> bài được giao</span>
+      ${dashboard.progress.streak ? `<span class="study-streak"><strong>${dashboard.progress.streak}</strong> ngày học liên tiếp</span>` : ''}
     </div>
     <div class="hero-actions">
-      <button class="primary" data-student-go="${lowerGrade() ? 'library' : 'theory'}">${lowerGrade() ? 'Mở học liệu lớp' : 'Mở lộ trình tự học'}</button>
+      <button class="primary" data-student-go="${younger ? 'library' : 'theory'}">${younger ? 'Mở học liệu lớp' : 'Vào lộ trình tự học'}</button>
       <button class="ghost" data-student-go="assignments">Xem bài được giao</button>
     </div>
+    </div>
+    <img class="study-hero-image" src="/ict12-study-hero.webp" alt="" width="960" height="640">
   </header>`;
 }
 
@@ -77,19 +82,22 @@ function renderLoginWorkspace() {
   const role = entryRole();
   setWorkspace(role);
   const audience = {
-    student: ['Tin học THPT', 'Xem bài học, làm bài được giao và theo dõi kết quả của bạn.'],
-    teacher: ['Cổng giáo viên', 'Chuẩn bị học liệu, giao bài và xem kết quả theo lớp.'],
-    admin: ['Cổng quản trị', 'Quản lý tài khoản, phân công lớp và nội dung dùng chung.']
+    student: ['Học Tin học theo lộ trình', 'Học lý thuyết, luyện câu hỏi và theo dõi tiến độ từng bài.'],
+    teacher: ['Từ bài giảng đến lớp học', 'Soạn học liệu, giao bài và xem kết quả theo lớp.'],
+    admin: ['Điều hành lớp học', 'Quản lý tài khoản, phân công giáo viên và theo dõi các lớp.']
   }[role];
-  const other = Object.entries(roleEntry).filter(([id]) => id !== role);
+  const roles = Object.entries(roleEntry);
   app.innerHTML = `<section class="start-layout workspace-login">
     <div class="login-intro">
-      <p class="login-category">${roleEntry[role].label}</p>
-      <h1>${audience[0]}</h1>
-      <p class="lead">${audience[1]}</p>
+      <div class="login-intro-copy">
+        <h1>${audience[0]}</h1>
+        <p class="lead">${audience[1]}</p>
+      </div>
+      <img class="login-hero-image" src="/ict12-study-hero.webp" alt="" width="960" height="640" fetchpriority="high">
     </div>
     <form class="card login-form" id="login-form">
-      <h2>Đăng nhập ${roleEntry[role].label.toLowerCase()}</h2>
+      <nav class="role-links" aria-label="Chọn vai trò đăng nhập">${roles.map(([id,entry]) => `<a href="${entry.path}" ${id===role?'aria-current="page"':''}>${entry.label}</a>`).join('')}</nav>
+      <h2>Đăng nhập</h2>
       <div class="field">
         <label for="username">Tên đăng nhập</label>
         <input id="username" name="username" autocomplete="username" required minlength="3" maxlength="50">
@@ -102,7 +110,6 @@ function renderLoginWorkspace() {
       <p id="login-error" class="error" role="alert"></p>
       <div class="rules">
         <p>Dùng tài khoản do nhà trường hoặc giáo viên cấp.</p>
-        <nav class="role-links" aria-label="Điểm đăng nhập theo vai trò">${other.map(([, entry]) => `<a href="${entry.path}">${entry.label}</a>`).join('')}</nav>
       </div>
     </form>
   </section>`;

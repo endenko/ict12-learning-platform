@@ -44,7 +44,7 @@ async function renderPortal(view){if(view)PT.view=view;clearInterval(PT.liveTime
  };
  document.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>{if(b.dataset.pv==='legacy'){tab='students';return renderAdmin()}PT.student=null;renderPortal(b.dataset.pv)});
  const m=$('#p-main');try{if(!PT.data||['overview','classes','students','assign','announce','builder','teachers'].includes(PT.view))PT.data=await api('portalData');const V={overview:isAdminP()?adminOverview:overview,classes:classesView,students:studentsView,report:reportView,analytics:analyticsView,assign:assignView,builder:builderView,bank:bankView,announce:announceView,live:liveView,learn:el=>learnPortalView(el),teachers:teachersView,teacher:teacherView,password:el=>passwordHTML(el)}[PT.view]||overview;await V(m)}catch(e){m.innerHTML=`<div class="empty"><h2>Chưa tải được dữ liệu</h2><p>${esc(e.message)}</p><button class="primary" id="p-retry">Thử lại</button></div>`;$('#p-retry').onclick=()=>renderPortal()}}
-const head=(t,s,actions='')=>`<div class="p-head"><div><p class="eyebrow">${isAdminP()?'Quản trị hệ thống':'Không gian giáo viên'}</p><h1>${t}</h1>${s?`<p class="muted">${s}</p>`:''}</div><div class="p-actions">${actions}</div></div>`;
+const head=(t,s,actions='')=>`<div class="p-head ${PT.view==='overview'?'p-head-feature':''}"><div><p class="eyebrow">${isAdminP()?'Quản trị hệ thống':'Không gian giáo viên'}</p><h1>${t}</h1>${s?`<p class="muted">${s}</p>`:''}</div><div class="p-actions">${actions}</div>${PT.view==='overview'?'<img class="p-head-art" src="/ict12-study-hero.webp" alt="" width="960" height="640">':''}</div>`;
 const metric=(v,l,cls='')=>`<div class="metric ${cls}"><strong>${v}</strong><span>${l}</span></div>`;
 const classOpts=(sel,all=false,write=false)=>(all?'<option value="">Tất cả lớp được cấp quyền</option>':'')+PT.data.classes.filter(c=>!write||c.canManage&&!c.disabled).map(c=>`<option value="${esc(c.id)}" ${sel===c.id?'selected':''}>${esc(c.name)} (${c.students} HS)</option>`).join('');
 /* ---------- overview ---------- */
@@ -56,7 +56,7 @@ async function adminOverview(m){
   m.querySelectorAll('[data-go]').forEach(button=>button.onclick=()=>renderPortal(button.dataset.go));
 }
 async function overview(m){const d=PT.data,now=Date.now(),act=d.assignments.filter(a=>!a.disabled&&a.closesAt>now);
- m.innerHTML=head('Chào '+esc(user.name)+'!','Hôm nay bạn muốn chuẩn bị gì cho lớp?')+
+ m.innerHTML=head('Tổng quan giảng dạy','Bài sắp đến hạn, tiến độ học sinh và thao tác theo lớp.')+
   staffShortcuts(false)+
  `<div class="metric-grid p-metrics">${metric(d.classes.filter(c=>!c.disabled).length,'Lớp đang dạy')}${metric(d.students.length,'Học sinh')}${metric(act.length,'Bài giao đang mở')}${metric('<span id="ov-online">…</span>','Đang trực tuyến')}${metric('<span id="ov-risk">…</span>','HS cần quan tâm','warn')}</div>
  <div class="p-grid2"><div class="card"><h2>Bài giao sắp đến hạn</h2>${act.length?`<ul class="plain">${act.sort((a,b)=>a.closesAt-b.closesAt).slice(0,6).map(a=>`<li><b>${esc(a.title)}</b> · ${esc(a.className)}<br><small class="muted">Hạn ${fmtD(a.closesAt)} · ${a.attemptLimit||1} lượt</small></li>`).join('')}</ul>`:'<p class="muted small">Chưa có bài giao đang mở.</p>'}</div>
