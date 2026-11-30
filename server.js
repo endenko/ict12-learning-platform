@@ -5,7 +5,7 @@ for(const name of ['SUPABASE_URL','SUPABASE_KEY','DB_SECRET'])if(!process.env[na
 if(process.env.NODE_ENV==='production'&&process.env.LOCAL_DEV)throw Error('LOCAL_DEV must not be enabled in production');
 const handler=require('./api/index'),configuration=require('./vercel.json');
 const securityHeaders=configuration.headers[0].headers;
-const assets=new Map([['/','index.html'],['/admin','index.html'],['/admin/','index.html'],['/index.html','index.html'],['/app.js','app.js'],['/base.css','base.css'],['/style.css','style.css'],['/ui.js','ui.js'],['/theme.css','theme.css'],['/portal.js','portal.js'],['/portal.css','portal.css'],['/learn.js','learn.js'],['/learn.css','learn.css'],['/theory.json','theory.json']]);
+const assets=new Map([['/','index.html'],['/admin','index.html'],['/admin/','index.html'],['/teacher','index.html'],['/teacher/','index.html'],['/student','index.html'],['/student/','index.html'],['/index.html','index.html'],['/app.js','app.js'],['/base.css','base.css'],['/style.css','style.css'],['/ui.js','ui.js'],['/theme.css','theme.css'],['/workspace.css','workspace.css'],['/workspace.js','workspace.js'],['/portal.js','portal.js'],['/portal.css','portal.css'],['/learn.js','learn.js'],['/learn.css','learn.css'],['/theory.json','theory.json']]);
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8'};
 const server=http.createServer(async(req,res)=>{
  for(const h of securityHeaders)res.setHeader(h.key,h.value);
@@ -29,5 +29,5 @@ const server=http.createServer(async(req,res)=>{
  }catch(error){console.error('ICT12 server request failed:',error.name);if(!res.headersSent)res.status(500).json({error:'Máy chủ gặp lỗi. Vui lòng thử lại.'});else res.destroy()}
 });
 server.requestTimeout=120000;server.headersTimeout=30000;
-server.listen(Number(process.env.PORT)||10000,'0.0.0.0',()=>console.log('ICT12 server listening on configured PORT'));
+server.listen(Number(process.env.PORT)||10000,process.env.LOCAL_DEV?'127.0.0.1':'0.0.0.0',()=>console.log('ICT12 server listening on configured PORT'));
 for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>{server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),25000).unref()});

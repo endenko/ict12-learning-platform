@@ -2,6 +2,9 @@
   "files": [
     "package.json",
     "server.js",
+    "lib/ai.js",
+    "public/workspace.js",
+    "public/workspace.css",
     "vercel.json",
     "api/index.js",
     "lib/db.js",
