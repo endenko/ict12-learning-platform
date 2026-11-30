@@ -31,3 +31,4 @@ const server=http.createServer(async(req,res)=>{
 server.requestTimeout=120000;server.headersTimeout=30000;
 server.listen(Number(process.env.PORT)||10000,process.env.LOCAL_DEV?'127.0.0.1':'0.0.0.0',()=>console.log('ICT12 server listening on configured PORT'));
 for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>{server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),25000).unref()});
+module.exports=server;
