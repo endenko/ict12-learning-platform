@@ -5,7 +5,11 @@
   "scripts": {
     "start": "node server.js",
     "test": "node tests/unit.js",
-    "dev": "node dev.js"
+    "test:assessment": "node --test --test-isolation=none tests/assessment.js",
+    "dev": "node dev.js",
+    "demo": "node tests/studio-demo.cjs --preview",
+    "test:blackbox": "node tests/studio-demo.cjs --blackbox",
+    "test:radar": "node tests/demo-radar.cjs"
   },
   "engines": {
     "node": "24.x"

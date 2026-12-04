@@ -1,5 +1,39 @@
 # Learning Quizz — Tin học 12 ICT
 
+## Báo cáo đánh giá theo chủ đề
+
+- Giáo viên và quản trị viên vào **Báo cáo & đánh giá** hoặc **Báo cáo toàn trường** để lọc theo khối, lớp và đề. Mục **Học sinh cần ôn theo chủ đề** mở ma trận từng em theo phạm vi đang xem. Hai trang tính bổ sung trong tệp Excel lưu tổng hợp lỗi theo chủ đề và chi tiết từng học sinh.
+- Học sinh vào **Báo cáo của tôi** để xem radar, ma trận mức độ, câu sai, câu bỏ trống và bài cần ôn. Phần chi tiết này chỉ tính lượt nộp được phép xem đáp án và tạm ẩn khi còn bài đang làm.
+- Báo cáo tính từng câu trắc nghiệm và từng ý đúng/sai trong các lượt nộp hợp lệ, bỏ qua luyện tập. Điểm chủ đề là phần trăm đúng, làm tròn một chữ số thập phân, với tối thiểu ba câu. Hạng A/B/C/D/E bắt đầu lần lượt tại 90/80/70/60/50%, hạng F dưới 50%. Chỉ số học sinh sai đếm mỗi em một lần theo chủ đề và tính riêng lỗi bỏ trống.
+- **Hệ thống → Kiểm thử báo cáo** chạy bộ mẫu đối chiếu kết quả ngay trong cổng giáo viên và quản trị. Chạy bộ kiểm thử mã nguồn bằng `npm run test:assessment`.
+
+
+### Demo localhost và kiểm thử hộp đen
+
+Xem [hướng dẫn radar 41 câu, chạy local và cấp tài khoản Supabase](HUONG_DAN_RADAR_SUPABASE.md).
+
+- `npm run demo` tự tạo dữ liệu thử tại `http://127.0.0.1:38422`. Chờ dòng `Demo ready` trước khi đăng nhập. Dữ liệu nằm trong bộ nhớ và không kết nối Supabase.
+- Lớp **12A1 Demo** có 12 học sinh `hs01`–`hs12`. Mỗi em đã nộp ít nhất hai đề và có radar ở cả bảy chủ đề. Xem mức **Đạt** bằng `hs05`. Lớp **12A2 Thực hành** có `hs13` và `hs14` để làm từ đầu. Mật khẩu chung `ICT12-Local-2026`.
+- Lớp **11A1 Demo theo tình huống** có thêm tám học sinh `hs15`–`hs22`. Khi cần bổ sung lớp này vào một phiên demo cũ đang chạy tại cổng 38422, chạy `node tests/demo-scenarios.cjs`. Tác vụ sử dụng API của bản demo và giữ nguyên các bài nộp trước đó.
+- Đăng nhập `gv-demo` hoặc `qtv-demo`, vào **Kiểm thử báo cáo → Chạy kiểm thử hộp đen**. Xem kết quả mong đợi, kết quả thực tế và tải biên bản CSV cho giáo viên. Có thể chạy lại bằng `npm run test:blackbox` khi demo đang hoạt động.
+- Bộ hộp đen kiểm qua HTTP, dùng lớp riêng cho lượt nộp thử. Bài làm của học sinh mẫu và lớp thực hành không bị ghi đè.
+
+| Tài khoản | Kiểm thử |
+|---|---|
+| `hs02` | Hồ sơ khối 12 có radar đủ bảy chủ đề, nhiều bài nộp và nhận xét bài thực hành |
+| `hs04` / `hs11` | Có câu bỏ trống ở chủ đề D để đối chiếu cột Sai và Bỏ trống |
+| `hs05` | Mức Đạt 5,83/10, phân bố lỗi và gợi ý ôn tập |
+| `hs15` | Xu hướng Tiến bộ với ba điểm 2 → 10 → 8, radar mạnh chủ đề B, ghi chú riêng của giáo viên |
+| `hs16` / `hs17` | Đối chiếu hồ sơ Giỏi với hồ sơ Chưa đạt |
+| `hs18` | Bài đã chấm nhưng chưa công bố đáp án, nên không đóng góp vào ma trận cá nhân |
+| `hs19` / `hs20` | Đã học lý thuyết nhưng chưa nộp bài / chưa có bài nộp và chưa có tiến độ |
+| `hs21` / `hs22` | Xu hướng giảm 10 → 8 → 2 / ổn định 6 → 6 → 6 |
+| `hs13` / `hs14` | Tự làm đề và nộp từ đầu |
+| `gv-demo` | Lớp 12A1 có nhiều dữ liệu, theo dõi bài nộp và nhận xét bài thực hành |
+| `gv-khoi11` | Phụ trách lớp 11A1, xem hồ sơ và ghi chú cho học sinh khối 11 |
+| `gv-xem` | Chỉ xem báo cáo lớp 12A1, thử phân quyền giao đề và truy cập lớp khác |
+| `gv-moi` | Giáo viên chưa được phân lớp, kiểm thử màn hình trống |
+
 ## v4 — Tự học lý thuyết, video bài giảng & tiến độ học (12/11/2026, UTC+7)
 
 **Học sinh** có tab mới **Học lý thuyết** (ngay sau "Bài học"):
