@@ -45,3 +45,6 @@ deployment-*.json
 vercel-retry*
 content-v3/*.base.json
 __pycache__/
+
+.vercel
+.env*

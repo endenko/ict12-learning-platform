@@ -16,7 +16,7 @@ function resetWorkspaceAccount() {
   clearInterval(PT.liveTimer);
   Object.assign(LS, { data: null, lesson: null, view: 'path', topic: null, cur: null, anchor: null, query: '', flushTimer: null, staffData: null, fc: null });
   Object.assign(LS.staff, { tab: 'progress', cls: '', lesson: 1, draft: null });
-  Object.assign(PT, { data: null, student: null, cls: '', exam: '', cart: [], live: null, teacher: null, report: null });
+  Object.assign(PT, { data: null, student: null, reportContext: null, cls: '', exam: '', grade: '', topic: '', cart: [], live: null, teacher: null, report: null });
   Object.assign(UI, { examFilter: 'all', query: '', semester: 'all', status: 'all', reviewFilter: 'wrong', mixLesson: null });
   dashboard = null;
   admin = null;
@@ -332,12 +332,12 @@ function assessmentRadar(rows) {
 function matrixCard(rows) {
   if (!rows?.length) return '';
   const cells = row => ['NB','TH','VD'].map(level => {
-    const {correct,total} = row.cells[level];
+    const {correct,total,wrong,blank} = row.cells[level];
     if (!total) return '<td class="matrix-none" aria-label="Chưa có dữ liệu">—</td>';
     const percent = Math.round(correct * 100 / total);
-    return `<td class="matrix-cell" data-tone="${percent>=80?'green':percent>=50?'gold':'pink'}"><b>${percent}%</b><small>${correct}/${total} đúng</small></td>`;
+    return `<td class="matrix-cell" data-tone="${percent>=80?'green':percent>=50?'gold':'pink'}"><b>${percent}%</b><small>${correct}/${total} đúng · ${wrong} sai · ${blank} trống</small></td>`;
   }).join('');
-  return assessmentRadar(rows)+`<section class="card matrix"><h2>Ma trận năng lực</h2><p>Tỉ lệ trả lời đúng trong các bài kiểm tra đã nộp. Dấu — là ô chưa có dữ liệu.</p>
+  return `<section class="card matrix"><h2>Ma trận chủ đề và mức độ</h2><p>Thống kê trên bài kiểm tra đã nộp. Dấu — là ô chưa có dữ liệu. Mỗi ý đúng/sai được tính riêng.</p>
     <div class="matrix-scroll"><table><thead><tr><th>Chủ đề Tin học</th><th>Nhận biết</th><th>Thông hiểu</th><th>Vận dụng</th></tr></thead><tbody>
     ${rows.map(row=>`<tr><th scope="row">${esc(row.topic)} · ${esc(row.name)}</th>${cells(row)}</tr>`).join('')}</tbody></table></div></section>`;
 }

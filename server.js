@@ -13,6 +13,10 @@ const server=http.createServer(async(req,res)=>{
  res.status=s=>{res.statusCode=s;return res};res.json=x=>{res.setHeader('Content-Type','application/json; charset=utf-8');res.end(JSON.stringify(x))};
  try{
   const pathname=new URL(req.url,'http://localhost').pathname;
+  if(pathname==='/demo-blackbox'&&process.env.LOCAL_DEV&&server.demoBlackbox){
+   res.setHeader('Cache-Control','no-store');
+   return await server.demoBlackbox(req,res);
+  }
   if(pathname==='/healthz'){
    if(!['GET','HEAD'].includes(req.method))return res.status(405).json({error:'Method not allowed'});
    res.setHeader('Cache-Control','no-store');return req.method==='HEAD'?res.end():res.json({status:'ok'});

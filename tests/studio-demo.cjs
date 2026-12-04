@@ -4,6 +4,9 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const auth = require(path.join(root, 'lib/db'));
+const D=require('./demo-fixtures.cjs');
+const demo=require('./demo-runner.cjs');
+const radar=require('./demo-radar.cjs');
 const time = new Date().toISOString();
 const question = {
   id: 'q01', type: 'mcq', topic: 'A', lesson: 1, level: 'NB',
@@ -41,18 +44,36 @@ function attempt(id, className) {
     }
   };
 }
+const future=Date.now()+86400000;
+const grade11Exam=require('../lib/grade-course').gradeExams.find(e=>e.id==='grade-11-lesson-1-1');
+const publishedAssignment={id:'published',classId:'eleven',className:'11A1',examId:grade11Exam.id,title:'Đề đã công bố',opensAt:Date.now()-86400000,closesAt:future,showAnswers:'after_submit'};
+const hiddenAssignment={...publishedAssignment,id:'withheld',title:'Đề chưa công bố',showAnswers:'after_close'};
+const assessmentAttempts=[publishedAssignment,hiddenAssignment].map(assignment=>{
+  const sample=attempt(assignment.id,assignment.className);
+  return {...sample,examId:assignment.examId,assignmentId:assignment.id,userId:'student-11',result:{...sample.result,answers:sample.result.answers.map((answer,i)=>({
+    ...answer,lesson:grade11Exam.mcq[0].lesson,selected:i===1?null:i<3?1:0,correct:i>=3
+  }))}};
+});
 
-if (process.argv[2] === '--serve') {
+if (['--serve','--preview'].includes(process.argv[2])) {
+  const preview=process.argv[2]==='--preview';
   process.env.SUPABASE_URL = 'http://ict12-db.test';
   process.env.SUPABASE_KEY = 'fixture';
   process.env.DB_SECRET = 'fixture';
   process.env.LOCAL_DEV = '1';
-  process.env.PORT = process.env.STUDIO_PORT || '38413';
-  process.env.OPENAI_API_KEY = 'fixture';
-  process.env.OPENAI_MODEL = 'fixture';
+  process.env.PORT = process.env.STUDIO_PORT || (preview?D.port:'38413');
+  process.env.OPENAI_API_KEY = preview?'':'fixture';
+  process.env.OPENAI_MODEL = preview?'':'fixture';
 
 
-  const records = new Map(Object.entries({
+  const previewRecords = {
+    users:preview?[...D.actors,radar.radarActor].map(([id,role,name,className])=>({
+      id,username:id,role,name,className,locked:false,createdAt:time,password:auth.password(D.password),sessionVersion:id
+    })):[],
+    classes:[D.className,D.practiceClass,D.probeClass,radar.radarClass],
+    exams:[D.core,D.survey,D.followup,D.hidden,D.probe,radar.radarExam]
+  };
+  const records = new Map(Object.entries(preview?previewRecords:{
     users: actors,
     classes: [
       { id: 'ten', name: '10A1', ownerId: 'teacher-a', disabled: false },
@@ -61,7 +82,8 @@ if (process.argv[2] === '--serve') {
       { id: 'b', name: '12A2', ownerId: 'teacher-b', disabled: false }
     ],
     exams: [teacherExam],
-    attempts: [attempt('present-class', '12A1'), attempt('former-class', '12A2')],
+    assignments: [publishedAssignment,hiddenAssignment],
+    attempts: [attempt('present-class', '12A1'), attempt('former-class', '12A2'),...assessmentAttempts],
     violations: [{ id: 'former-event', userId: 'student-a', attemptId: 'former-class', at: time, kind: 'tab' }]
   }).map(([key, rows]) => [key, new Map(rows.map(row => [row.id, { ...row, _version: 1 }]))]));
 
@@ -104,7 +126,8 @@ if (process.argv[2] === '--serve') {
     if (action === 'throttle') return Response.json({ allowed: true });
     if(action==='start'){
       const attempts=rows.filter(a=>a.userId===data.userId);
-      if(attempts.some(a=>a.status==='active')||attempts.filter(a=>a.examId===data.examId).length>=data.attemptLimit)
+      if(attempts.some(a=>a.status==='active')||attempts.filter(a=>a.examId===data.examId
+        &&(!preview||!data.assignmentId||a.assignmentId===data.assignmentId)).length>=data.attemptLimit)
         return Response.json({code:'P0001',message:'Không thể mở thêm lượt làm.'},{status:400});
       const attempt={...data,_version:1};table.set(id,attempt);return Response.json(attempt);
     }
@@ -115,7 +138,37 @@ if (process.argv[2] === '--serve') {
     }
     throw new Error('Unexpected fixture RPC: ' + action);
   };
-  require(path.join(root, 'server'));
+  const server=require(path.join(root,'server'));
+  if(preview){
+    const base='http://127.0.0.1:'+process.env.PORT;
+    let activeRun;
+    const initializing=new Promise(resolve=>server.once('listening',resolve)).then(()=>demo.seed(base))
+      .then(()=>require('./demo-scenarios.cjs').seedScenarios(base))
+      .then(()=>radar.seedRadar(base));
+    initializing.then(()=>console.log('Demo ready: 23 student accounts and 5 teacher accounts.'),
+      error=>{console.error('Could not prepare the demo:',error);process.exitCode=1;server.close();});
+    server.demoBlackbox=async(req,res)=>{
+      if(req.method!=='POST')return res.status(405).json({error:'Dùng nút Chạy kiểm thử hộp đen.'});
+      if(req.headers['sec-fetch-site']==='cross-site'||req.headers.origin&&req.headers.origin!=='http://'+req.headers.host)
+        return res.status(403).json({error:'Nguồn yêu cầu không hợp lệ.'});
+      if(!req.headers.cookie)return res.status(401).json({error:'Hãy đăng nhập để chạy kiểm thử.'});
+      const response=await fetch(base+'/api',{method:'POST',headers:{'Content-Type':'application/json',Cookie:req.headers.cookie},
+        body:JSON.stringify({action:'me'}),signal:AbortSignal.timeout(8000)});
+      if(!response.ok)return res.status(response.status).json({error:'Phiên đăng nhập không hợp lệ.'});
+      const {user}=await response.json();
+      if(!['teacher','admin'].includes(user.role))return res.status(403).json({error:'Chỉ giáo viên và quản trị được chạy kiểm thử.'});
+      await initializing;
+      if(!activeRun)activeRun=(async()=>{
+        try{return await demo.blackbox(base);}
+        finally{
+          const attempts=records.get('attempts');
+          for(const [id,row] of attempts)if(row.userId==='bb-hs'&&row.examId===D.probe.id)attempts.delete(id);
+          activeRun=null;
+        }
+      })();
+      return res.status(200).json(await activeRun);
+    };
+  }
   return;
 }
 
@@ -154,6 +207,26 @@ async function verify() {
   const resumed = await call('student-a','learnData');
   assert.equal(resumed.progress.find(row=>row.lesson===1).checksAnswered,10);
   await call('student-a', 'portalData', {}, 403);
+  await call('student-11', 'assessmentDiagnostics', {}, 403);
+  for(const staff of ['teacher-a','admin-qa']){
+    assert((await call(staff,'assessmentDiagnostics')).cases.every(row=>row.passed));
+    const scoped=await call(staff,'classStats',{classId:'eleven',examId:grade11Exam.id});
+    const topic=scoped.analytics.matrix.find(row=>row.topic==='A');
+    assert.deepEqual([topic.wrong,topic.blank,topic.wrongStudents,topic.testedStudents],[4,2,1,1]);
+    const report=(await call(staff,'studentReport',{id:'student-11',currentClass:true,examId:grade11Exam.id})).report;
+    assert.equal(report.matrix.find(row=>row.topic==='A').wrong,4);
+    const exportResult=await call(staff,'classExport',{classId:'eleven',examId:grade11Exam.id});
+    assert.equal(Buffer.from(exportResult.base64,'base64').toString('ascii',0,2),'PK');
+    const {assignments}=await call(staff,'assignmentProgress');
+    for(const id of ['published','withheld']){
+      const row=assignments.find(a=>a.id===id);
+      assert.deepEqual([row.submitted,row.eligible],[1,1]);
+    }
+  }
+  const ownTopic=(await call('student-11','myReport')).report.matrix.find(row=>row.topic==='A');
+  assert.deepEqual([ownTopic.total,ownTopic.wrong,ownTopic.blank,ownTopic.accuracy],[5,2,1,40]);
+  await call('teacher-b','classStats',{classId:'eleven'},404);
+  await call('teacher-b','studentReport',{id:'student-11'},404);
   await call('teacher-a', 'adminData', {}, 403);
   const own = await call('teacher-a', 'studentReport', { id: 'student-a' });
   assert.deepEqual(own.report.attempts.map(attempt => attempt.id), ['present-class']);
@@ -220,4 +293,19 @@ if (process.argv[2] === '--probe') {
     console.error(error);
     process.exitCode = 1;
   });
+}
+
+if(['--exercise-preview','--blackbox'].includes(process.argv[2])){
+  const base='http://127.0.0.1:'+(process.env.STUDIO_PORT||D.port);
+  (async()=>{
+    const api=demo.client(base);
+    await api.login('gv-demo');
+    const result=await fetch(base+'/demo-blackbox',{method:'POST',headers:{Cookie:api.cookie('gv-demo')},signal:AbortSignal.timeout(45000)});
+    assert.equal(result.status,200);
+    const report=await result.json();
+    console.table(report.cases);
+    const passed=report.cases.filter(row=>row.passed).length;
+    console.log(`${passed}/${report.cases.length} ca kiểm thử hộp đen đạt.`);
+    process.exitCode=passed===report.cases.length?0:1;
+  })().catch(error=>{console.error(error);process.exitCode=1;});
 }

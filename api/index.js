@@ -1,3 +1,4 @@
+const {radarRows}=require('../lib/radar');
 const crypto=require('crypto'),{db,hash,password,verify,clean}=require('../lib/db'),E=require('../lib/engine'),lessons=require('../lib/lessons.json'),F=require('../lib/features'),{workbook}=require('../lib/xlsx'),C=require('../lib/curriculum'),legacyExams=require('../lib/legacy-exams-v2.json'),P=require('../lib/portal'),L=require('../lib/learn'),R=require('../lib/report'),AI=require('../lib/ai');
 const G=require('../lib/grade-course');
 const err=(msg,status=400)=>{const e=Error(msg);e.status=status;throw e};
@@ -155,9 +156,27 @@ async function handler(req,res){res.setHeader('Cache-Control','no-store');res.se
    if(attempts.some(attempt=>attempt.status==='active'))err('Hãy hoàn thành bài đang làm trước khi nhận gợi ý.',409);
    return res.status(200).json({advice:await AI.studyAdvice(R.lessonStats(attempts).lessons)});
   }
-  if(action==='myReport'){if(u.role!=='student')err('Chỉ dành cho học sinh.',403);const [attempts,violations,assign,all]=await Promise.all([db('list','attempts',u.id),db('list','violations',u.id),assignmentsFor(u),settings()]);const busy=attempts.some(a=>a.status==='active');return res.status(200).json({report:R.studentReport({student:u,attempts,violations,matrixAttempts:busy?[]:attempts.filter(a=>a.status==='submitted'&&!a.practice&&revealRule(a,all,assign)),assignments:assign.map(a=>({...a,title:a.title||all.find(e=>e.id===a.examId)?.title})),self:true}),busy})}
+ if(action==='myReport'||action==='myRadar'){
+  if(u.role!=='student')err('Chỉ dành cho học sinh.',403);
+  const grade=action==='myRadar'?data.grade:G.gradeOf(u.className);
+  if(![10,11,12].includes(grade))err('Khối phải là 10, 11 hoặc 12.');
+  const [attempts,violations,assign,all,plan]=await Promise.all([db('list','attempts',u.id),action==='myReport'?db('list','violations',u.id):[],assignmentsFor(u),settings(),curriculum()]);
+  const busy=attempts.some(a=>a.status==='active')&&await hasActive(u.id);
+  const submitted=attempts.filter(a=>a.status==='submitted'&&!a.practice);
+  const published=new Map(assign.map(a=>[a.id,a]));
+  const previousIds=[...new Set(submitted.map(a=>a.assignmentId).filter(id=>id&&!published.has(id)))];
+  if(!busy)for(const a of await Promise.all(previousIds.map(id=>db('get','assignments',id))))if(a)published.set(a.id,a);
+  const matrixAttempts=busy?[]:submitted.filter(a=>{
+   if(!a.assignmentId)return revealRule(a,all,[]);
+   const assignment=published.get(a.assignmentId);
+   return assignment&&assignment.className===a.className&&revealRule(a,all,[assignment]);
+  });
+  const radar={grade,topics:radarRows({attempts:matrixAttempts,studentId:u.id,grade,topicLabels:plan.topicLabels})};
+  if(action==='myRadar')return res.status(200).json({radar,busy});
+  return res.status(200).json({report:R.studentReport({student:u,attempts,violations,matrixAttempts,topicLabels:plan.topicLabels,assignments:assign.map(a=>({...a,title:a.title||all.find(e=>e.id===a.examId)?.title})),self:true}),radar,busy});
+ }
  if(L.ACTIONS.has(action))return await L.handle({settings,meta,hash,throttle},u,action,data,res);
- if(P.ACTIONS.has(action)){if(!isStaff)err('Không có quyền giáo viên.',403);return await P.handle({settings,meta,hash,throttle},u,action,data,res)}
+ if(P.ACTIONS.has(action)){if(!isStaff)err('Không có quyền giáo viên.',403);return await P.handle({settings,meta,hash,throttle,curriculum},u,action,data,res)}
  if(!isAdmin)err('Không có quyền quản trị.',403);
  if(action==='adminSettings'){
   if(data.section==='examSettings')return res.status(200).json({exams:(await settings()).map(meta)});
